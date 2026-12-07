@@ -4,15 +4,14 @@
 from __future__ import annotations
 
 import argparse
-from pathlib import Path
 import sys
 
+from agent_targets import add_target_arguments, destination_from_args, target_listing
 from install_skill import (
     UnsafeDestinationError,
     UnsafeSourceError,
     configure_output_encoding,
     copy_skill,
-    default_destination,
     discover_skills,
     ensure_safe_destination_root,
     ensure_safe_destination_tree,
@@ -26,15 +25,10 @@ from install_skill import (
 def main() -> int:
     configure_output_encoding()
 
-    parser = argparse.ArgumentParser(description="Update installed Codex skills from this repository.")
+    parser = argparse.ArgumentParser(description="Update installed skills for a selected agent from this repository.")
     parser.add_argument("--skill", action="append", default=[], help="Skill name to update. May be repeated.")
     parser.add_argument("--all", action="store_true", help="Update every skill under skill/. This is the default.")
-    parser.add_argument(
-        "--destination",
-        type=Path,
-        help="Destination skills directory. Defaults to CODEX_HOME/skills or the user home .codex/skills directory.",
-    )
-    parser.add_argument("--codex-home", type=Path, help="Codex home used to derive the destination.")
+    add_target_arguments(parser)
     parser.add_argument("--dry-run", action="store_true", help="Print actions without writing files.")
     parser.add_argument("--prune", action="store_true", help="Remove files in the installed skill that no longer exist here.")
     parser.add_argument("--self-check", action="store_true", help="Validate the installed Skill after updating (defaults to smoke level).")
@@ -50,12 +44,16 @@ def main() -> int:
     )
     args = parser.parse_args()
 
-    if args.destination and args.codex_home:
-        parser.error("--destination and --codex-home are mutually exclusive")
+    if args.list_targets:
+        print(target_listing())
+        return 0
+    try:
+        destination_root = destination_from_args(args)
+    except ValueError as exc:
+        parser.error(str(exc))
     if args.self_check_level:
         args.self_check = True
 
-    destination_root = args.destination.expanduser() if args.destination else default_destination(args.codex_home)
     try:
         all_skills = discover_skills()
         skills = selected_skills(all_skills, args.skill, args.all, no_deps=args.no_deps)

@@ -1,19 +1,25 @@
 ---
 name: algorithm-job-notes-for-obsidian
-description: Use when maintaining algorithm-job learning notes, internship or recruiting maps, interview preparation, or direction-aware Obsidian vaults; enforce the nine directions, executable algorithms, and evidence-first JD analysis. Use $obsidian-vault-organizer for generic vault cleanup and $ppt-to-md-for-obsidian for local courseware or research-paper PDF extraction.
+description: Use when maintaining algorithm-job learning notes, internship or recruiting maps, interview preparation, or direction-aware Markdown/Obsidian collections, including GitHub, Notion import, and Logseq; Chinese triggers include 算法岗笔记, 面试准备, 求职学习路线; enforce the nine directions, executable algorithms, and evidence-first JD analysis. Use $obsidian-vault-organizer for generic vault cleanup and $ppt-to-md-for-obsidian for local courseware or research-paper PDF extraction.
 ---
 
-# Algorithm Job Notes for Obsidian
+# Algorithm Job Learning Notes
 
 Maintain an algorithm-job knowledge base that a learner can navigate, study,
 implement, review, and use in interviews. This skill is a specialization of
 the vault workflow: it adds a closed direction taxonomy, migration rules, and
 evidence contracts. It does not turn every technical topic into a job route.
 
+## Runtime And Output Profile
+
+Read `references/platform-workflow.md` before choosing tools, paths, or output syntax. Resolve `SKILL_ROOT` from this `SKILL.md`; execute bundled scripts by absolute path with the available Python interpreter. Treat `$skill-name` references as skill identifiers and use the active host's supported invocation or file-reading mechanism.
+
+Preserve an existing collection's conventions. For a new collection without a requested platform, use portable Markdown; support Obsidian, GitHub Markdown, Notion import preparation, and Logseq Markdown preparation through the documented profile. Resolve platform-specific links and attachments explicitly. A prepared import is not a completed upload or native synchronization.
+
 ## Quick Start
 
-1. Read the target vault's `AGENT.md`, the relevant navigation pages, and the
-   local `references/solvenotes-profile.md` when it exists.
+1. Read active host/project guidance and relevant navigation pages. Use the
+   Solvenotes profile only when the target is that named workspace.
 2. Run `git status --short --branch` in every repository in scope. Preserve
    unrelated user changes; do not reset, clean, commit, or push unless asked.
 3. Read the current algorithm-job map, role map, coverage matrix, interview
@@ -26,11 +32,10 @@ evidence contracts. It does not turn every technical topic into a job route.
 6. Validate links, frontmatter, examples, formulas, code markers, and the
    repository's own full checks before writing a final response.
 
-For a real vault scan, run the bundled read-only checker after the vault's
-own quick gate:
+For the bundled algorithm-job layout, resolve `SKILL_ROOT` to this skill directory and run the read-only checker after the collection's own quick gate:
 
-```bash
-python3 scripts/check_algorithm_job_vault.py /path/to/vault --json
+```text
+python /absolute/skill/scripts/check_algorithm_job_vault.py /absolute/notes --json
 ```
 
 The checker reads one canonical taxonomy from
@@ -57,28 +62,7 @@ Do not create a tenth direction or ID when a new technology appears.
 | `embodied_ai` | 具身智能 | vision-language-action, policy learning, robot data, world models, Sim2Real |
 | `ai_infra` | AI Infra | training/inference systems, GPU/CUDA, parallelism, kernels, serving, profiling |
 
-Do not add `multimodal`, `reinforcement_learning`, `gnn`, `time_series`,
-`rag`, `agent`, `aigc`, `diffusion`, `advertising`, `risk_control`,
-`data_science`, `autonomous_driving`, or `mlops` as top-level IDs. They are
-topics, evidence types, or aliases that must be mapped as follows:
-
-- RAG, Agent, Prompt Engineering, LLM Evaluation, and alignment → `nlp_llm`;
-  retrieval implementation links to `search`.
-- Multimodal → map by task to `cv`, `nlp_llm`, `speech`, `robotics`,
-  `automotive`, or `embodied_ai`; keep one core explanation and add application
-  links.
-- RL → `robotics` or `embodied_ai`, or an alignment subsection under `nlp_llm`.
-- GNN and knowledge graphs → a support topic under `recommendation`, `search`,
-  `cv`, `robotics`, or `nlp_llm`.
-- Time-series → a support topic under `recommendation`, `speech`, `robotics`,
-  or `automotive`, with explicit time-split evaluation.
-- Diffusion → `cv`, `embodied_ai`, or `nlp_llm` according to the generated object.
-- Advertising → migrate CTR/CVR, ranking, multi-objective, feature, experiment,
-  and attribution content into `recommendation`; remove an advertising route.
-- Autonomous driving, intelligent driving, and vehicle perception → `automotive`.
-- MLOps, ordinary platform operations, and deployment work → `ai_infra` only
-  when it serves model training, inference, or algorithm delivery; otherwise
-  keep it as limited general engineering context.
+Map RAG, Agent, RL, GNN, multimodal, diffusion, advertising, and similar topics into these directions according to `references/algorithm-job-contract.md`; keep technical mentions in ordinary prose. The closed set governs job-route classification, not vocabulary.
 
 ## Evidence And Assumption Gate
 
@@ -117,58 +101,19 @@ Before editing, separate facts, local conventions, and assumptions:
 
 ## Direction-Cleanup Workflow
 
-Use this workflow whenever the task includes route cleanup or taxonomy repair:
+Read `references/algorithm-workflow.md` and `references/algorithm-job-contract.md` before a taxonomy migration. Inventory route definitions, move unique learning content first, then update links, aliases, tags, frontmatter, matrices, and examples together. Delete obsolete route files only after their useful content and inbound links have been handled within the requested cleanup scope.
 
-1. Enumerate current top-level directions from navigation, route headings,
-   folders, frontmatter, tags, `job_tracks`, matrices, JD tables, skills,
-   agents, tests, and examples.
-2. Compute the set difference from the nine IDs in this file; report the
-   evidence in temporary files, not in the vault.
-3. For each extra route, read its actual content and classify it as P0
-   foundation, a nine-direction internal topic, or low-value redundancy.
-4. Extract unique explanations, formulas, examples, and links before deleting
-   anything. Preserve source URLs and the best existing prose.
-5. Merge the useful material into the smallest suitable foundation or direction
-   page. Prefer links to duplicated explanations.
-6. Replace links, aliases, headings, frontmatter fields, tags, matrix columns,
-   JD categories, tests, examples, skill routes, and agent rules.
-7. Delete obsolete route files, directories, empty placeholders, and duplicate
-   entrances after link replacement. Do not leave “deprecated”, “old entry”,
-   or “see new page” stubs unless the local vault explicitly requires redirects.
-8. Run the link inventory before and after. Investigate unexplained link loss;
-   zero broken links alone is not enough.
-9. Search for old route names and inspect each hit to distinguish a natural
-   technical mention from a remaining top-level job definition.
+Apply the closed taxonomy to the algorithm-job system. A request to explain one algorithm or improve one note does not authorize restructuring the entire knowledge base.
 
 ## Learning Quality Contract
 
-Organize the route as P0 common foundations, P1 direction core, and P2
-cross-direction extensions. The main map must offer executable 4-week, 8-week,
-12-week, pre-7-day, and pre-24-hour plans. Prefer artifacts over reading
-counts: timed coding, C++17 compilation, hand-written ML/DL implementations,
-project evidence, mock interviews, and redo results.
+Use P0 foundations, P1 direction core, and P2 extensions. For a route or interview-plan request, read `references/algorithm-workflow.md` for the 4/8/12-week and interview countdown plans, DSA/C++17 contract, ML/DL numerical and shape reasoning, project evidence, and layered interview answers.
 
-The DSA contract should cover recognition signal, naive solution and bottleneck,
-invariant, algorithm steps, correctness, time/space complexity, runnable C++17,
-optional Python, boundary cases, counterexamples, exercises with answers, oral
-version, and variants. The C++ interview layer owns STL semantics, comparator
-contracts, iterator invalidation, integer overflow, `size_t`, `lower_bound`,
-`upper_bound`, heap defaults, and lifetime boundaries. Engineering pages own
-RAII, ownership, concurrency, Sanitizer, ABI, build, and Python/C++ interfaces.
-
-The ML/DL/PyTorch layer should train numerical stability and shape reasoning:
-linear/logistic regression, MSE and gradients, stable Softmax/Cross Entropy,
-kNN, k-means, PCA, Attention, LayerNorm, BatchNorm, IoU/NMS/Top-K, metrics,
-autograd, `detach`, `no_grad`, `inference_mode`, `train/eval`, AMP, checkpoint,
-DDP, and FSDP. Keep one detailed explanation per cross-topic concept.
-
-Projects and interviews must ask for data split/leakage, baseline, loss,
-metrics, ablation, seeds, bad cases, training/inference cost, deployment,
-failure boundaries, and the candidate's exact contribution. A mother question
-bank should provide a 30-second answer, a two-minute answer, follow-ups, common
-mistakes, and links rather than hundreds of shallow definitions.
+Make progress measurable through working examples, correct boundary cases, project evidence, and redo results. Match the plan to the user's available time and current level; keep one authoritative explanation for shared concepts.
 
 ## Output Contract
+
+Name the selected output profile and any import/rendering checks actually completed. Distinguish generated files from files imported into an application.
 
 The final response must state the vault and repositories actually changed,
 important migrations/deletions, the current nine-direction result, and exact
@@ -179,40 +124,9 @@ skill mirror changed when only the source repository was edited.
 
 ## Validate before finishing
 
-Run the local commands appropriate to the repositories in scope. For the
-Solvenotes vault, prefer the project maintainer from the Skills repository
-root: `bash skill/solvenotes-vault-maintainer/scripts/dev_check.sh quick`
-first and `bash skill/solvenotes-vault-maintainer/scripts/dev_check.sh full`
-last. Use the maintainer's targeted checks for frontmatter, links, examples,
-and formulas; use this Skill's own
-`skill/algorithm-job-notes-for-obsidian/scripts/check_cpp_examples.py` for
-marked C++ blocks. Use the repository's own `scripts/` and `tests/` rather
-than inventing a parallel validator. Use `references/` for project-specific
-rules and validation details.
+Run the selected collection's link and quality checks. Use `scripts/check_algorithm_job_vault.py` when the collection follows the bundled `算法岗学习笔记` layout; other layouts need equivalent scoped checks, not a forced directory rename. Compile only reviewed blocks with `<!-- runnable: cpp17 -->`. Ordinary Python fences remain syntax-only; use `references/python-runtime-validation.md` only when `python-e2e` execution is requested.
 
-For this skill's direction-aware behavior, run the isolated scanner tests and
-validator as well:
-
-```bash
-python3 -m pytest skill/algorithm-job-notes-for-obsidian/tests
-python3 skill/algorithm-job-notes-for-obsidian/scripts/validate_skill.py
-```
-
-When the request explicitly requires dependency-backed Python execution, use
-the separate `vault-runtime` profile with a reviewed environment. Do not add
-ONNX, PyTorch, or PySpark to `requirements-dev.txt` or ordinary public CI; the
-known-good optional set lives in `requirements-runtime.txt`.
-
-The scanner tests use small temporary Vault fixtures covering a valid nine-
-direction map, a missing direction, an extra RL route, natural RL prose, a
-combined route, stale frontmatter, and missing DSA/C++ entries. Unknown code
-fences remain outside the runnable-code check; only the vault's explicit
-`<!-- runnable: cpp17 -->` marker is eligible for compilation.
-
-For the source skill repository, run its root hygiene, pytest, metadata,
-install dry-run, and full validator commands; run the changed skill's isolated
-tests and validator as well. For an agents directory without Git or tests,
-perform a deterministic rule scan and report that it is a file-level check.
+Read `references/algorithm-workflow.md` for source-repository tests and Solvenotes gates. Keep the tested scope explicit: route scan, compiled examples, optional runtime, and semantic review establish different things.
 
 ## Handoff Boundaries
 
@@ -234,6 +148,8 @@ perform a deterministic rule scan and report that it is a file-level check.
 
 ## Bundled Resources
 
+- `references/algorithm-workflow.md`: route migration, executable learning artifacts, and scoped validation.
+- `references/platform-workflow.md`: host-independent execution, output profiles, and portable export preparation.
 - `references/algorithm-job-contract.md`: compact contract for direction IDs,
   migration, evidence, and validation.
 - `scripts/algorithm_job_taxonomy.py` and

@@ -1,9 +1,15 @@
 ---
 name: notes-to-scientific-ppt
-description: Use when existing Markdown/Obsidian notes should become a scientific deck brief or PPTX presentation. Use $web-course-notes-for-obsidian for URL sources, $ppt-to-md-for-obsidian for local courseware or paper PDFs that still need notes, and $obsidian-vault-organizer for vault cleanup. Chinese triggers include 基于笔记做PPT, 根据笔记生成PPT, 科研严谨风PPT. The bundled builder creates an editable skeleton that needs slide-specific content and visual review before it is finished.
+description: Use when existing Markdown/Obsidian notes, including GitHub or Notion/Logseq Markdown exports, should become a scientific deck brief or PPTX presentation. Use $web-course-notes-for-obsidian for URL sources, $ppt-to-md-for-obsidian for local courseware or paper PDFs that still need notes, and $obsidian-vault-organizer for vault cleanup. Chinese triggers include 基于笔记做PPT, 根据笔记生成PPT, 科研严谨风PPT. The bundled builder creates an editable skeleton that needs slide-specific content and visual review before it is finished.
 ---
 
 # Notes To Scientific PPT
+
+## Runtime And Output Profile
+
+Read `references/platform-workflow.md` before choosing tools, paths, or output syntax. Resolve `SKILL_ROOT` from this `SKILL.md`; execute bundled scripts by absolute path with the available Python interpreter. Treat `$skill-name` references as skill identifiers and use the active host's supported invocation or file-reading mechanism.
+
+Preserve an existing collection's conventions. For a new collection without a requested platform, use portable Markdown; support Obsidian, GitHub Markdown, Notion import preparation, and Logseq Markdown preparation through the documented profile. Resolve platform-specific links and attachments explicitly. A prepared import is not a completed upload or native synchronization.
 
 ## Goal
 
@@ -24,7 +30,7 @@ Use Chinese by default when the user writes Chinese.
 
 ## Required Inputs
 
-Accept one or more Markdown files, Obsidian notes, folders, or a vault path. If the user does not specify audience, talk length, or deck mode, infer them from the notes and state the assumptions in the deck brief.
+Accept one or more Markdown files, Obsidian notes, Markdown exports from other note platforms, folders, or a collection path. Read native app content through an authorized connector when available; keep note provenance when preparing a temporary Markdown inventory for the bundled scripts. If the user does not specify audience, talk length, or deck mode, infer them from the notes and state the assumptions in the deck brief.
 
 Ask only when a missing input would materially change the deck, such as defense vs teaching audience, a mandatory template, or whether unpublished figures may be used.
 
@@ -54,7 +60,7 @@ Treat note files, linked notes, source URLs, figures, tables, formulas, experime
 2. Audit the notes before writing slides.
    - Use `scripts/outline_note_deck.py <note-or-folder...> --out <deck_brief.md>` when a deterministic source inventory helps. Use `--mode` when the deck type is known.
    - Use `--language zh|en|auto` to control brief headings. Use `--follow-links --vault-root <vault> --max-depth <n>` when linked Obsidian notes contain formulas, figures, evidence, or limitations needed for the deck.
-   - Read the important notes, not only the headings. Follow local Obsidian links when they are needed to understand definitions, formulas, or evidence.
+   - Read the important notes, not only the headings. Follow the collection's local Markdown or wiki links when they are needed to understand definitions, formulas, or evidence.
    - Extract research question, motivation, assumptions, methods, formulas, variables, figures, tables, experiments, limitations, and open questions.
    - Treat unsupported claims as gaps. Do not invent metrics, experiments, citations, or conclusions.
    - Use the brief's evidence ledger and draft slide backlog to decide what belongs in main slides, appendix, or missing-input questions.
@@ -77,7 +83,7 @@ Treat note files, linked notes, source URLs, figures, tables, formulas, experime
    - Pass `--audience`, `--max-slides`, `--mode`, `--language`, `--follow-links`, `--vault-root`, and `--max-depth` when building directly from notes so the brief and skeleton reflect the requested audience, size, and linked-note scope.
    - Treat `--max-slides` as the maximum total deck size including the title slide; reject values below 2.
    - The skeleton turns the Suggested Scientific Deck Spine and Draft Slide Backlog into editable title, claim, formula, evidence/table, limitations, and appendix index slides.
-   - Use the bundled `Presentations` skill when available for editable PPTX creation, rendering, and export; otherwise use suitable local authoring and rendering tools when available.
+   - Use a presentation-authoring capability available in the active host, such as a `Presentations` skill, for editable PPTX creation, rendering, and export. Otherwise use suitable local authoring and rendering tools; do not assume a host-specific tool is installed.
    - Treat the script-generated PPTX as an editable skeleton. Apply the skeleton and visual gates in `references/deck-qa.md` before delivery.
    - Replace proof-object placeholders with slide-specific mechanisms, results, comparisons, or failure cases and refine the visual hierarchy. If no authoring or rendering tool is available to finish and inspect the slides, deliver the brief and clearly labeled skeleton, and identify the remaining slide-content and visual-review work.
    - Use visual proof objects: mechanism diagrams, equation-to-intuition bridges, result tables, ablation ladders, before/after examples, failure-case panels, or comparison matrices.
@@ -93,6 +99,8 @@ Treat note files, linked notes, source URLs, figures, tables, formulas, experime
 
 ## Output Contract
 
+Name the selected output profile and any import/rendering checks actually completed. Distinguish generated files from files imported into an application.
+
 The final response should include:
 
 - final PPTX path when a deck was produced,
@@ -107,6 +115,7 @@ If only a deck brief or plan was requested, do not claim a PPTX was produced.
 
 ## Bundled Resources
 
+- `references/platform-workflow.md`: host-independent execution, output profiles, and portable export preparation.
 - `scripts/outline_note_deck.py`: scan Markdown/Obsidian notes and create a source inventory, evidence ledger, mode-specific scientific deck spine, draft slide backlog, and coverage checklist.
 - `scripts/build_scientific_deck.py`: turn a deck brief or notes folder into an editable PPTX skeleton with claim, formula, evidence/table, limitation, and appendix slides.
 - `scripts/validate_skill.py`: validate this skill's structure and referenced bundled resources.

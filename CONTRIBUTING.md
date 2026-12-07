@@ -1,6 +1,6 @@
 # Contributing
 
-This repository contains installable Codex skills under `skill/`. Keep each skill directory self-contained so it can be copied directly into `$CODEX_HOME/skills/<skill-name>`.
+This repository contains portable Agent Skills under `skill/`. Keep each skill self-contained so it can be installed into any supported client discovery root. Use `--agent` and `--scope` to choose an installation; preserve the legacy Codex defaults. Keep AI-client selection separate from note-output profiles. See `docs/compatibility.md`.
 
 The project is distributed through GitHub. Do not hand-compress the repository or commit generated archives; CI should reject caches, macOS resource files, and generated outputs before they land.
 
@@ -78,6 +78,10 @@ When shared script templates change, update skill-local standalone copies with:
 ```bash
 python3 scripts/sync_shared_resources.py --write
 ```
+
+## Behavioral Evaluation
+
+Use `evals/scenarios.json` and the task-local fixtures to evaluate routing, actual note quality, and workflow completion. Give a fresh agent only the skill, raw task and permitted inputs; keep the rubric separate. Record what ran and what failed, fix the demonstrated failure, then rerun that case and relevant regressions. Never convert a file-format check into a claim that a native client loaded a skill or a note application imported an output. See `evals/README.md`.
 
 ## Fixtures And Examples
 

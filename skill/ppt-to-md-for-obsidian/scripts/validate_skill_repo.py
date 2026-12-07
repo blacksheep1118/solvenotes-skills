@@ -41,7 +41,9 @@ REQUIRED_FILES = ['LICENSE',
  'references/modes.md',
  'references/obsidian-style.md',
  'references/validation.md',
- 'references/solvenotes-profile.md']
+ 'references/solvenotes-profile.md',
+ 'scripts/export_notes.py',
+ 'references/platform-workflow.md']
 SUCCESS_MESSAGE = "skill_repo_validation ok"
 
 

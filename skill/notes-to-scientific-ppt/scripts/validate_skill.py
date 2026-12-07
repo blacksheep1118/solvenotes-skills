@@ -35,7 +35,9 @@ REQUIRED_FILES = ['LICENSE',
  'scripts/validate_skill.py',
  'references/scientific-deck-style.md',
  'references/deck-modes.md',
- 'references/deck-qa.md']
+ 'references/deck-qa.md',
+ 'scripts/export_notes.py',
+ 'references/platform-workflow.md']
 SUCCESS_MESSAGE = "skill_validation ok"
 
 

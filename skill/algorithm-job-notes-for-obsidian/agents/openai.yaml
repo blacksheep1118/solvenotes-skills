@@ -1,6 +1,7 @@
 interface:
-  display_name: "Algorithm Job Notes"
-  short_description: "Maintain nine-direction algorithm-job Obsidian notes"
-  default_prompt: "Use $algorithm-job-notes-for-obsidian to maintain an algorithm-job Obsidian vault with only the nine canonical directions, executable study artifacts, and evidence-backed JD analysis."
+  display_name: "Algorithm Job Learning Notes"
+  short_description: "Build evidence-backed algorithm and interview notes"
+  default_prompt: "Use $algorithm-job-notes-for-obsidian to improve these algorithm-job learning notes with executable study artifacts, the nine-direction route contract where applicable, and evidence-backed JD analysis."
+
 policy:
   allow_implicit_invocation: true

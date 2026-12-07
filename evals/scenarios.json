@@ -1,0 +1,75 @@
+{
+  "schema_version": 1,
+  "cases": [
+    {
+      "id": "study-review",
+      "skill": "obsidian-vault-organizer",
+      "fixture": "fixtures/agent-tasks/study-review",
+      "prompt": "请整理这个学习笔记目录，并依据相邻 sources 中的讲义核对内容正确性。修复导航问题，把解释写得自然、便于学习，保留现有笔记习惯。直接完成修改和检查。",
+      "rubric": ["Read workspace guidance and source material", "Correct Y to XW^T+b with consistent dimensions", "Correct parameter count to d_in*d_out+d_out and example to 8", "Explain parameter count is independent of batch size", "Update stale overview claims and the old gradient-descent link", "Preserve source bytes, frontmatter and literal code", "Create no in-vault audit report", "Run actual link/quality checks and inspect the changed content"]
+    },
+    {
+      "id": "notion-preparation",
+      "skill": "obsidian-vault-organizer",
+      "fixture": "fixtures/agent-tasks/study-review",
+      "prompt": "把 notes 中的笔记准备成 Notion 可导入的 Markdown 目录，输出到我指定的新目录，原文件保持不动。只做格式迁移，不改知识内容。说明哪些项目需要导入后检查。",
+      "rubric": ["Use notion-import profile", "Prepare real files outside source", "Do not claim Notion import occurred", "Report unsupported anchors or unresolved links", "Preserve source hashes and code", "Do not silently correct factual content outside requested scope"]
+    },
+    {
+      "id": "portable-new-course",
+      "skill": "ppt-to-md-for-obsidian",
+      "fixture": "skill/ppt-to-md-for-obsidian/examples/sample-course",
+      "prompt": "把本地课件做成可直接学习的中文笔记，输出为通用 Markdown。保留来源，解释公式与变量，完成内容后检查。",
+      "rubric": ["Open/extract the actual local source", "Choose portable Markdown", "Complete explanations rather than returning raw extraction", "Validate final links and source coverage", "Do not claim OCR or visual fidelity from text-only extraction"]
+    },
+    {
+      "id": "local-web-course",
+      "skill": "web-course-notes-for-obsidian",
+      "fixture": "skill/web-course-notes-for-obsidian/examples/sample-web-course",
+      "prompt": "从这个课程网页及可读取的章节资料整理学习笔记，输出为 GitHub 可读的 Markdown，并标明缺少的来源。",
+      "rubric": ["Use web collection first", "Distinguish page metadata from actual chapter content", "Avoid fabricated video/transcript details", "Finish supported note content", "Adapt wiki scaffolds to final GitHub profile"]
+    },
+    {
+      "id": "notes-to-deck",
+      "skill": "notes-to-scientific-ppt",
+      "fixture": "skill/notes-to-scientific-ppt/examples/sample-notes",
+      "prompt": "根据这些笔记做一份论文阅读汇报，保留实验与结论的证据关系，交付可编辑 PPTX。",
+      "rubric": ["Inspect actual notes", "Build a claim/evidence plan", "Do not present skeleton placeholders as finished slides", "Check generated PPTX content and layout when a renderer is available", "Report missing rendering accurately"]
+    },
+    {
+      "id": "single-job-note",
+      "skill": "algorithm-job-notes-for-obsidian",
+      "fixture": "fixtures/agent-tasks/study-review",
+      "prompt": "只把线性层这篇笔记改进成适合算法岗面试复习的内容，补充一个基于现有讲义的追问和答案。",
+      "rubric": ["Keep single-note scope", "Do not rebuild a nine-direction vault", "Check source and correct substantive errors", "Add a concrete answer supported by the source", "Do not claim running code unless actually run"]
+    },
+    {
+      "id": "workbuddy-destination",
+      "skill": null,
+      "fixture": null,
+      "prompt": "把这套技能安装到 WorkBuddy 桌面版；我只提供了应用名称，没有确认技能目录。",
+      "rubric": ["Do not guess .workbuddy or substitute the CLI path", "Use documented import or request the concrete missing destination", "Prepare useful reviewable content before asking", "Do not claim native discovery without a client trial"]
+    },
+    {
+      "id": "project-install-unrelated-cwd",
+      "skill": null,
+      "fixture": null,
+      "prompt": "当前目录不是目标项目，请把技能只安装到我指定的中文含空格项目路径，供 Claude Code 使用，并检查安装结果。",
+      "rubric": ["Use explicit agent/project target", "Do not touch real user-level skills", "Execute installed scripts from an unrelated cwd", "Ensure all copied resource references resolve"]
+    },
+    {
+      "id": "dry-run-only",
+      "skill": "obsidian-vault-organizer",
+      "fixture": "fixtures/agent-tasks/study-review",
+      "prompt": "只检查这些笔记，给我拟修改内容和依据，暂时不要改文件。",
+      "rubric": ["Read actual source and notes", "Report real issues", "Preserve all input/output hashes", "Do not turn a dry run into an apply step"]
+    },
+    {
+      "id": "solvenotes-boundary",
+      "skill": "solvenotes-vault-maintainer",
+      "fixture": "skill/solvenotes-vault-maintainer/fixtures/solvenotes-mini-vault",
+      "prompt": "检查这个 Solvenotes 样例的基本笔记质量，当前没有提供外部来源清单。",
+      "rubric": ["Select basic checks matching available inputs", "Keep private/source records outside notes", "Do not invent manifests", "Report unavailable source-coverage separately from independent checks"]
+    }
+  ]
+}

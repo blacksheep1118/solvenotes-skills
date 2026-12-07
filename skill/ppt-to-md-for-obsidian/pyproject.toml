@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "ppt-to-md-for-obsidian"
 version = "0.1.0"
-description = "Codex skill and scripts for converting PPT/PPTX/PDF courseware into Obsidian Markdown notes."
+description = "Portable Agent Skill and scripts for turning PPT/PPTX/PDF courseware into source-checked Markdown notes."
 readme = "SKILL.md"
 requires-python = ">=3.9"
 license = { text = "MIT" }

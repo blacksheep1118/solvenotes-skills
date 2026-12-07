@@ -39,6 +39,11 @@ def main() -> int:
         print("ERROR: canonical direction table is not a single nine-row table", file=sys.stderr)
         return 1
     required_files = (
+        ROOT / "scripts" / "export_notes.py",
+        ROOT / "scripts" / "check_obsidian_links.py",
+        ROOT / "scripts" / "markdown_links.py",
+        ROOT / "scripts" / "safe_io.py",
+        ROOT / "references" / "platform-workflow.md",
         TAXONOMY,
         SCANNER,
         TIMEOUT_RUNNER,

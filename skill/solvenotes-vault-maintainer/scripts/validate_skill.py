@@ -50,6 +50,8 @@ def main() -> int:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1
     required = (
+        SKILL_ROOT / "scripts" / "export_notes.py",
+        SKILL_ROOT / "references" / "platform-workflow.md",
         SKILL_ROOT / "LICENSE",
         SKILL_ROOT / "scripts" / "dev_check.sh",
         SKILL_ROOT / "scripts" / "check_all_notes.py",

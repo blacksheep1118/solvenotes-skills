@@ -1,0 +1,175 @@
+# Solvenotes maintenance operations
+
+Read before running a maintenance profile, changing a Notes lock, or building a requested export. The command examples explicitly assume the source repository root and Bash; installed bundles require resolved absolute paths. Keep the original Solvenotes layout while exporting separate portable copies.
+
+## Contents
+
+- [Required environment](#required-environment)
+- [Main commands](#main-commands)
+- [Editing and deletion rules](#editing-and-deletion-rules)
+
+## Required environment
+
+Set the vault explicitly before invoking a maintenance command:
+
+```bash
+export SOLVENOTES_VAULT_ROOT=/absolute/path/to/solvenotes/notes
+RUN_TMP="$(mktemp -d)"
+export RUN_TMP TMPDIR="$RUN_TMP" SOLVENOTES_TMP_ROOT="$RUN_TMP"
+# Only after preparing a manifest here, when source coverage is needed:
+export SOLVENOTES_MANIFEST_ROOT="$RUN_TMP/source-manifests"
+```
+
+Each maintenance subprocess is bounded by `SOLVENOTES_STEP_TIMEOUT` seconds
+(180 by default). The timeout wrapper reports the command, elapsed time, and
+stdout/stderr tails, and terminates the child process group where the platform
+supports it.
+
+The scripts accept `--root` where documented, but the environment variable is
+the stable interface used by the full gate and by agents. The skill must fail
+clearly rather than silently treating its own `skill/` directory as a vault.
+Run `scripts/doctor.py --profile PROFILE --strict` before a long gate when the
+environment is uncertain. It reads the shared validation-profile contract and
+reports the selected interpreter, dependency versions, system tools, vault
+path, and Skills path without using machine-specific fallbacks.
+## Main commands
+
+From the Skills repository. The package and verification commands in this block
+are conditional: use them only when the user requests an export and local
+guidance permits package mode.
+
+```bash
+SOLVENOTES_VAULT_ROOT=/absolute/path/to/notes \
+  bash skill/solvenotes-vault-maintainer/scripts/dev_check.sh vault-basic
+
+# Run source coverage only when a task manifest is prepared under RUN_TMP.
+SOLVENOTES_VAULT_ROOT=/absolute/path/to/notes \
+SOLVENOTES_MANIFEST_ROOT="$RUN_TMP/source-manifests" \
+  bash skill/solvenotes-vault-maintainer/scripts/dev_check.sh vault-full
+
+SOLVENOTES_VAULT_ROOT=/absolute/path/to/notes \
+SOLVENOTES_PYTHON_BIN=/absolute/path/to/solvenotes-runtime/bin/python \
+SOLVENOTES_RUNTIME_REVIEWED=1 \
+JAVA_HOME=/absolute/path/to/jdk-17 \
+PATH="/absolute/path/to/jdk-17/bin:$PATH" \
+  bash skill/solvenotes-vault-maintainer/scripts/dev_check.sh vault-runtime
+
+SOLVENOTES_VAULT_ROOT=/absolute/path/to/notes \
+  bash skill/solvenotes-vault-maintainer/scripts/dev_check.sh online \
+  --changed-only --max-urls 100 --timeout 10 --total-timeout 300
+
+python3 skill/solvenotes-vault-maintainer/scripts/package_vault.py \
+  --root /absolute/path/to/notes \
+  --output "$RUN_TMP/solvenotes-notes-clean.zip" \
+  --manifest-output "$RUN_TMP/solvenotes-notes-PACKAGE-MANIFEST.json"
+
+python3 skill/solvenotes-vault-maintainer/scripts/verify_vault_package.py \
+  "$RUN_TMP/solvenotes-notes-clean.zip" \
+  --sidecar "$RUN_TMP/solvenotes-notes-PACKAGE-MANIFEST.json"
+
+python3 skill/solvenotes-vault-maintainer/scripts/package_workspace.py \
+  --root /path/to/solvenotes \
+  --output "$RUN_TMP/solvenotes-workspace.zip" \
+  --manifest-output "$RUN_TMP/solvenotes-workspace-BUILD-MANIFEST.json"
+
+python3 skill/solvenotes-vault-maintainer/scripts/verify_workspace_package.py \
+  "$RUN_TMP/solvenotes-workspace.zip" \
+  --sidecar "$RUN_TMP/solvenotes-workspace-BUILD-MANIFEST.json"
+```
+
+Before changing the formal Notes lock, run
+`validate_notes_candidate.py --notes-root ... --skills-root ... --skills-ref ...`.
+It creates a temporary detached worktree for the target commit and installs its
+dependency closure there, then validates the real Notes vault through an
+override lock without changing the formal lock. Use this helper only where local
+workspace rules permit temporary worktrees; otherwise validate the committed
+checkout with the approved temporary install and override-lock process.
+Candidate validation defaults to `vault-full`, which
+requires an explicit `SOLVENOTES_MANIFEST_ROOT` and reports `source_audit: PASS`
+only after the full gate succeeds. This status covers automated manifest and
+source-coverage checks, not semantic or visual review. For the current source-independent local
+release check, pass `--validation-profile vault-basic`; its report must say
+`source_audit: NOT_RUN` and does not establish source coverage. Package
+construction is not part of the default candidate gate. Add `--verify-package`
+only when the user requests an export and local guidance permits package mode.
+Only after the applicable candidate checks pass should
+`update_notes_skill_lock.py --write` be used.
+
+```bash
+python3 skill/solvenotes-vault-maintainer/scripts/validate_notes_candidate.py \
+  --notes-root /absolute/path/to/notes \
+  --skills-root /absolute/path/to/skills \
+  --skills-ref "$SKILLS_SHA" \
+  --validation-profile vault-basic
+```
+
+The default candidate profile remains `vault-full`; selecting `vault-basic` is
+explicit and records that source audit was not run. A full candidate gate must
+use the task's prepared temporary manifest root. When a release closes a
+dependency-backed execution gap, update the formal lock after candidate
+validation, then run `vault-runtime` against the clean Skills commit and updated
+lock before committing Notes. Report the selected profile and runtime gate
+separately; neither a passing candidate gate nor an optional package check
+implies ONNX or Spark execution.
+
+The Notes learning package embeds a deterministic file manifest and excludes
+Git metadata, macOS sidecar files, Obsidian local workspace/graph state, hidden
+CI infrastructure, caches, compiled files, and previous exports. Verify it
+without extraction before delivery. The workspace diagnostic package
+intentionally keeps only the necessary hidden CI files under `notes/.github/`.
+It must not write an archive into the vault by default.
+
+`package_workspace.py` is a separate maintainer diagnostic package for the
+four-part workspace (`AGENT.md`, `agent/`, `notes/`, and `skills/`). It keeps
+source files but excludes Git history, local Obsidian state, caches, archives,
+local configuration, and machine-specific metadata. It writes a non-secret
+`BUILD-MANIFEST.json` into the ZIP and to the explicitly selected sidecar
+path; both outputs should remain outside the workspace.
+
+`online` is an explicit, read-only external URL audit. It is separate from
+`quick`, `full`, and ordinary CI. It deduplicates HTTP(S) URLs from Markdown,
+stores response records under `$SOLVENOTES_TMP_ROOT/solvenotes-web-cache` by default, and
+distinguishes redirects, authentication/paywalls, robots or rate limits,
+temporary failures, and confirmed missing resources. Use
+`--offline-cache-only` for a repeatable cache-only report. Unit tests use
+mocked responses; transport status alone is not a semantic or visual review.
+`--timeout` bounds one request and `--total-timeout` bounds the whole scan.
+
+`vault-runtime` is likewise explicit and separate from `vault-full` and
+ordinary public CI. It first checks the pinned optional environment, then
+executes only Python fences immediately preceded by an exact `python-e2e`
+marker. Missing dependencies, unsupported Java, no marked coverage, timeout,
+excessive output, or a nonzero example exit must fail; none may be reported as
+a passing skip. It is a reviewed-local-code gate rather than an OS sandbox and
+must not run on untrusted pull requests. Read the algorithm skill's
+`references/python-runtime-validation.md` before using this mode.
+
+For the complete workspace surface, run
+`check_workspace_guidance.py --workspace-root /path/to/solvenotes`. It checks
+the singular `agent/` boundary, portable guidance paths, the Notes lock, and
+that the Notes workflow does not carry a second Skills SHA. It is a local
+guidance check, not a replacement for Notes content validation.
+The companion `check_documented_commands.py` checks script paths named by the
+workspace guidance and Skill documentation without executing arbitrary shell
+blocks; only paths that resolve to real files are accepted.
+## Editing and deletion rules
+
+The maintenance gate must check, as applicable:
+
+- links, ambiguous links, frontmatter, formulas, headings, tables, special
+  directories, source coverage, and repository hygiene;
+- high-confidence template residue, duplicate paragraphs, placeholder text,
+  and empty notes;
+- the nine-direction algorithm contract, DSA/C++ entry points, and explicit
+  runnable C++17 blocks;
+- Ordinary Python fenced examples are parsed with `ast` without executing
+  them; the separate `vault-runtime` gate may execute only reviewed
+  `python-e2e` blocks and must fail if declared dependencies are unavailable;
+- context-sensitive naturalness candidates, high-confidence placeholders, and
+  exact repeated paragraphs, sentences, and language-like list items without
+  mechanically rewriting formal prose;
+- clean export contents and absence of local Obsidian state.
+
+Checks should report context and confidence. A checker may fail on a confirmed
+structural violation, but it must not rewrite a note or classify every mention
+of a word such as “保证” or “解决” as a factual error.

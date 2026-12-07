@@ -1,7 +1,7 @@
 interface:
   display_name: "Web Course Notes"
-  short_description: "Turn web learning URLs into detailed Obsidian notes"
-  default_prompt: "Use $web-course-notes-for-obsidian to collect accessible learning resources from URLs, organize them in an Obsidian vault, and expand source-linked scaffolds into finished notes, maps, and review pages."
+  short_description: "Turn web learning sources into portable study notes"
+  default_prompt: "Use $web-course-notes-for-obsidian to turn these learning sources into complete, source-linked notes in my chosen platform format, preserving access gaps and validating links and coverage."
 
 policy:
   allow_implicit_invocation: true

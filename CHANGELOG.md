@@ -4,6 +4,13 @@ All notable changes to this repository are documented here.
 
 ## Unreleased
 
+- Added explicit Codex, Claude Code, DeepSeek Harness, CodeBuddy/WorkBuddy Code CLI, WorkBuddy desktop, and generic installation targets, with identical install/update arguments, project scopes, documented environment overrides, and retained legacy Codex defaults.
+- Separated the AI host from the note-output profile. All six skills now share host-independent execution guidance, portable Markdown defaults for new notes, and explicit Obsidian, GitHub, Notion-import, and Logseq file-graph boundaries.
+- Added a standalone note exporter to every skill: source-preserving copies, resolved relative links, referenced attachments, code/math preservation, deterministic diagnostics, strict/dry-run behavior, and protection against ambiguous links, path escapes, and incompatible path collisions.
+- Shortened main skill instructions and moved detailed source-review and project-maintenance procedures into directly linked references while preserving existing IDs, academic correctness checks, and Solvenotes-specific contracts.
+- Added portable installation/export regressions to the Linux, macOS, and Windows CI paths, plus fresh-agent evaluation tasks and a dated record distinguishing script checks from actual native-client/application trials.
+- Reorganized the user guide around task selection, client installation, and note-platform output; retained detailed script and validation references and cited primary compatibility sources.
+
 - Rejected algorithm-scanner input paths containing symbolic-link loops with a concise error and exit code 2, with regressions for both direct and maintainer entry points, text/JSON modes, and path-resolution exception variants.
 - Preserved backslashes and escaped pipes when collecting web manifests, rejected malformed source tables instead of dropping resources, and limited inaccessible-resource exemptions to explicit, consistent access states.
 - Extended algorithm-route validation to nested Markdown notes and case-insensitive Markdown extensions while keeping canonical direction entries at the algorithm folder root.

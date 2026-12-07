@@ -1,4 +1,6 @@
-# Obsidian Note Style
+# Note Style
+
+Use the destination profile in `platform-workflow.md` for syntax. The Obsidian examples below apply only when Obsidian or an existing wiki-link convention was selected.
 
 ## Naming
 
@@ -34,7 +36,7 @@ $$
 
 ## Links
 
-- Prefer the vault's existing link style. Use Obsidian wiki links when no other convention is clear:
+- Preserve an existing collection's link style. For a new unspecified collection use relative Markdown links; use wiki links for an explicit Obsidian profile:
 
 ```markdown
 [[机器学习/05_模型的泛化能力|泛化能力]]

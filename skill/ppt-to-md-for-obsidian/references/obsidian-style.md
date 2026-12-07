@@ -1,4 +1,6 @@
-# Obsidian Note Style
+# Note Style
+
+Use the destination profile in `platform-workflow.md` for syntax and preserve an existing collection's naming conventions. These Chinese examples illustrate a course collection; adapt language and navigation to the user.
 
 ## Naming
 
@@ -10,7 +12,7 @@
 
 ## Writing
 
-- Write in Chinese by default.
+- Write in the user or collection language; use Chinese for a Chinese course collection.
 - Keep standard English technical terms when they are the normal name.
 - Expand slide bullets into coherent paragraphs.
 - Do not keep generic slide phrases if they do not help learning.
@@ -33,7 +35,7 @@ $$
 
 ## Links
 
-- Prefer Obsidian wiki links:
+- Use relative Markdown links for portable outputs. Use Obsidian wiki links only for the Obsidian profile or an existing wiki-link convention:
 
 ```markdown
 [[机器学习/05_模型的泛化能力|泛化能力]]

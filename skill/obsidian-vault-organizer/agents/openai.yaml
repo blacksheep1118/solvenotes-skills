@@ -1,7 +1,7 @@
 interface:
-  display_name: "Obsidian Vault Organizer"
-  short_description: "Organize, link, and validate Obsidian Markdown vaults"
-  default_prompt: "Use $obsidian-vault-organizer to audit and organize this Obsidian vault while preserving local guidance, source-file safety, naming conventions, links, and review pages."
+  display_name: "Note Collection Organizer"
+  short_description: "Organize Markdown collections and Obsidian vaults"
+  default_prompt: "Use $obsidian-vault-organizer to organize this note collection, preserve its conventions and source files, repair links, and verify the edited content; prepare a separate platform export if requested."
 
 policy:
   allow_implicit_invocation: true

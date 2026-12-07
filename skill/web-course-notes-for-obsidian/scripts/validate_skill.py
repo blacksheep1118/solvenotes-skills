@@ -34,7 +34,9 @@ REQUIRED_FILES = ['LICENSE',
  'scripts/skill_metadata.py',
  'scripts/validate_skill.py',
  'references/source-policy.md',
- 'references/note-output.md']
+ 'references/note-output.md',
+ 'scripts/export_notes.py',
+ 'references/platform-workflow.md']
 SUCCESS_MESSAGE = "skill_validation ok"
 
 

@@ -2,6 +2,8 @@
 
 Use this guide when a task could match more than one skill. Route by the user's starting material first, then by the requested final output.
 
+The AI client does not determine the note platform. Treat `$skill-name` in these examples as a skill identifier and use the host's supported invocation. Preserve existing note conventions; use portable Markdown for new collections without a stated preference. Select Obsidian, GitHub, Notion-import, or Logseq file-graph behavior separately through [note profiles](note-platforms.md).
+
 ## Trigger Boundaries
 
 | Starting point | User intent | Use this skill | Do not start with |
@@ -12,6 +14,7 @@ Use this guide when a task could match more than one skill. Route by the user's 
 | Solvenotes workspace with its Notes and Skills repositories | Run repository-wide validation, maintain lock/provenance and packaging boundaries, migrate maintenance tooling, or coordinate several note skills | `solvenotes-vault-maintainer` | `obsidian-vault-organizer` when the scope includes Skills, version locks, packages, or workspace-level release checks |
 | Existing algorithm-job Obsidian notes, recruiting maps, interview routes, or direction cleanup | Enforce the nine canonical directions, migrate extra routes, strengthen DSA/C++17/ML evidence, and validate JD mappings | `algorithm-job-notes-for-obsidian` | `obsidian-vault-organizer` when the request changes the nine-direction taxonomy; generic cleanup that leaves the taxonomy untouched may start there |
 | Existing Obsidian vault or Markdown note collection | Repair links, merge duplicates, improve navigation, validate note quality, clean stale files | `obsidian-vault-organizer` | `ppt-to-md-for-obsidian` unless source extraction is still required |
+| Existing Markdown/Obsidian/Logseq file notes | Prepare a separate Markdown, GitHub, or Notion-import copy, retain attachments, and inspect incompatibilities | `obsidian-vault-organizer` | A source-extraction skill when the notes already exist; a file exporter cannot establish live app synchronization |
 | Existing Markdown/Obsidian notes or notes folder | Create a scientific deck brief and finished editable PPTX presentation; the bundled builder starts from a skeleton | `notes-to-scientific-ppt` | Source-collection skills unless the notes do not exist yet |
 
 The bundled scientific-deck builder creates an editable PPTX skeleton. Treat it

@@ -2,6 +2,8 @@
 
 Run these commands from the repository root unless a section explicitly changes directory. The root [README](../README.md) contains installation, routing, and full validation commands; this page preserves the skill-specific command examples outside the installable skill folders.
 
+Client selection uses `--agent` and `--scope` in the install/update scripts; see [compatibility](compatibility.md). Note-profile exports use `scripts/export_notes.py`; see [note platforms](note-platforms.md). For an installed skill, resolve its own `scripts/` directory to an absolute path. The legacy `obsidian` names do not require Obsidian as the output application.
+
 The examples below use a POSIX shell. Reuse the task's temporary directory, or
 create it once before starting:
 

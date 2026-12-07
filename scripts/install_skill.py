@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Install one or more bundled skills into a Codex skills directory."""
+"""Install one or more bundled skills into a selected agent's skills directory."""
 
 from __future__ import annotations
 
@@ -14,6 +14,7 @@ import stat
 import sys
 import tempfile
 
+from agent_targets import add_target_arguments, destination_from_args, resolve_destination, target_listing
 from install_ignore import ignore_patterns, should_ignore_relative
 from shared.skill_metadata import MetadataValidationError, load_skill_frontmatter, validate_skill_metadata
 from shared.skill_provenance import (
@@ -476,10 +477,9 @@ def _copy_skill_no_follow(source: Path, destination: Path, *, prune: bool) -> No
 
 
 def default_destination(codex_home: Path | None = None) -> Path:
-    if codex_home is None:
-        env_home = os.environ.get("CODEX_HOME")
-        codex_home = Path(env_home).expanduser() if env_home else Path.home() / ".codex"
-    return codex_home / "skills"
+    """Retain the original installer API and legacy Codex default."""
+
+    return resolve_destination(codex_home=codex_home)
 
 
 def parse_skill_name(skill_dir: Path) -> str:
@@ -986,15 +986,10 @@ def self_check_selected(
 def main() -> int:
     configure_output_encoding()
 
-    parser = argparse.ArgumentParser(description="Install bundled Codex skills.")
+    parser = argparse.ArgumentParser(description="Install bundled skills for a selected agent.")
     parser.add_argument("--skill", action="append", default=[], help="Skill name to install. May be repeated.")
     parser.add_argument("--all", action="store_true", help="Install every skill under skill/. This is the default.")
-    parser.add_argument(
-        "--destination",
-        type=Path,
-        help="Destination skills directory. Defaults to CODEX_HOME/skills or the user home .codex/skills directory.",
-    )
-    parser.add_argument("--codex-home", type=Path, help="Codex home used to derive the destination.")
+    add_target_arguments(parser)
     parser.add_argument("--dry-run", action="store_true", help="Print actions without writing files.")
     parser.add_argument("--self-check", action="store_true", help="Validate the installed Skill after copying (defaults to smoke level).")
     parser.add_argument("--self-check-only", action="store_true", help="Validate selected installed skills without copying.")
@@ -1010,12 +1005,16 @@ def main() -> int:
     )
     args = parser.parse_args()
 
-    if args.destination and args.codex_home:
-        parser.error("--destination and --codex-home are mutually exclusive")
+    if args.list_targets:
+        print(target_listing())
+        return 0
+    try:
+        destination_root = destination_from_args(args)
+    except ValueError as exc:
+        parser.error(str(exc))
     if args.self_check_level:
         args.self_check = True
 
-    destination_root = args.destination.expanduser() if args.destination else default_destination(args.codex_home)
     try:
         all_skills = discover_skills()
         skills = selected_skills(all_skills, args.skill, args.all, no_deps=args.no_deps)

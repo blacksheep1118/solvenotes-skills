@@ -1,7 +1,7 @@
 interface:
-  display_name: "PPT/PDF to Obsidian Notes"
-  short_description: "Convert courseware or paper PDFs into Obsidian notes"
-  default_prompt: "Use $ppt-to-md-for-obsidian to turn these local courseware or research-paper PDFs into source-checked Obsidian notes with explained content, source links, and specific evidence limits."
+  display_name: "Courseware And Papers To Notes"
+  short_description: "Convert courseware and paper PDFs into source-checked notes"
+  default_prompt: "Use $ppt-to-md-for-obsidian to turn these local courseware or research-paper PDFs into complete, source-checked notes in my chosen platform format with explained formulas and traceable examples."
 
 policy:
   allow_implicit_invocation: true

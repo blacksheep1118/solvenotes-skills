@@ -18,6 +18,14 @@ except ImportError:
 
 ROOT = Path(__file__).resolve().parents[1]
 SHARED = ROOT / "scripts" / "shared"
+SKILL_NAMES = (
+    "ppt-to-md-for-obsidian",
+    "obsidian-vault-organizer",
+    "web-course-notes-for-obsidian",
+    "notes-to-scientific-ppt",
+    "algorithm-job-notes-for-obsidian",
+    "solvenotes-vault-maintainer",
+)
 
 
 @dataclass(frozen=True)
@@ -35,6 +43,14 @@ class ValidatorResource:
 
 STATIC_RESOURCES = (
     StaticResource(
+        source=ROOT / "scripts" / "export_notes.py",
+        targets=tuple(ROOT / "skill" / name / "scripts" / "export_notes.py" for name in SKILL_NAMES),
+    ),
+    StaticResource(
+        source=SHARED / "platform-workflow.md",
+        targets=tuple(ROOT / "skill" / name / "references" / "platform-workflow.md" for name in SKILL_NAMES),
+    ),
+    StaticResource(
         source=SHARED / "markdown_links.py",
         targets=(
             ROOT / "skill" / "ppt-to-md-for-obsidian" / "scripts" / "markdown_links.py",
@@ -42,6 +58,7 @@ STATIC_RESOURCES = (
             ROOT / "skill" / "web-course-notes-for-obsidian" / "scripts" / "markdown_links.py",
             ROOT / "skill" / "notes-to-scientific-ppt" / "scripts" / "markdown_links.py",
             ROOT / "skill" / "solvenotes-vault-maintainer" / "scripts" / "markdown_links.py",
+            ROOT / "skill" / "algorithm-job-notes-for-obsidian" / "scripts" / "markdown_links.py",
         ),
     ),
     StaticResource(
@@ -52,6 +69,7 @@ STATIC_RESOURCES = (
             ROOT / "skill" / "web-course-notes-for-obsidian" / "scripts" / "check_obsidian_links.py",
             ROOT / "skill" / "notes-to-scientific-ppt" / "scripts" / "check_obsidian_links.py",
             ROOT / "skill" / "solvenotes-vault-maintainer" / "scripts" / "check_obsidian_links.py",
+            ROOT / "skill" / "algorithm-job-notes-for-obsidian" / "scripts" / "check_obsidian_links.py",
         ),
     ),
     StaticResource(
@@ -62,6 +80,7 @@ STATIC_RESOURCES = (
             ROOT / "skill" / "web-course-notes-for-obsidian" / "scripts" / "safe_io.py",
             ROOT / "skill" / "notes-to-scientific-ppt" / "scripts" / "safe_io.py",
             ROOT / "skill" / "solvenotes-vault-maintainer" / "scripts" / "safe_io.py",
+            ROOT / "skill" / "algorithm-job-notes-for-obsidian" / "scripts" / "safe_io.py",
         ),
     ),
     StaticResource(
@@ -195,7 +214,10 @@ def normalized_text(path: Path) -> str:
 
 def render_validator(resource: ValidatorResource) -> str:
     template = normalized_text(SHARED / "validate_skill.py.in")
-    required = pprint.pformat(list(resource.required_files), width=100)
+    required = pprint.pformat(list(resource.required_files) + [
+        "scripts/export_notes.py",
+        "references/platform-workflow.md",
+    ], width=100)
     rendered = template.replace("__REQUIRED_FILES__", required)
     rendered = rendered.replace("__SUCCESS_MESSAGE__", resource.success_message)
     return rendered

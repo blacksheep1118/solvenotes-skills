@@ -12,6 +12,8 @@
 
 ## Vault Placement
 
+Resolve syntax and delivery through `platform-workflow.md`. The scaffold builder supplies a working note layout; its wiki-link defaults do not establish compatibility with another platform. Complete source-backed content first, then adapt and validate the final output. For an existing Logseq file graph, preserve its list indentation and page/block identities.
+
 Mirror the final vault layout while working in external staging. Reuse an existing top-level category when the source clearly matches it, such as `计算机视觉` for CVPR/image papers. If no category fits, use the resolved scaffold language: Chinese creates `网络资源/<collection-title>/`, and English creates `Web Resources/<collection-title>/`. Publish the collection only after the completion checks pass, unless the user explicitly requested an in-vault draft. In the current Solvenotes workspace, publish only learning notes into Notes. Put any task manifest under `RUN_TMP`, set `SOLVENOTES_MANIFEST_ROOT` explicitly, and remove it at handoff; do not create or reuse sibling `vault_sources`. Reject a root inside Notes, including symlink resolutions; do not use the collection-local `--publish` path. Keep private mappings out of the public Skills repository and preserve note `source_files`, URLs, and page/slide markers.
 
 Each external staging collection (or a generic vault whose local contract permits it) should contain:
@@ -39,7 +41,7 @@ A final note should be comparable to nearby notes in the destination vault folde
 Before final delivery, run:
 
 ```bash
-python3 scripts/check_web_notes.py <collection-dir> --source <user-url-or-local-source>
+python3 /absolute/skill/scripts/check_web_notes.py <collection-dir> --source <user-url-or-local-source>
 ```
 
 For Solvenotes, run this collection-local command in external staging, then verify the final notes and external manifest using the project maintainer; staging success alone is not final provenance validation. Repeat `--source` for every user-supplied URL or local HTML file. Add `--per-link-notes` when the source is a reading list, paper list, syllabus, bibliography, or the user asked for per-link notes.
