@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import subprocess
 import sys
 from types import SimpleNamespace
 from urllib.error import HTTPError
@@ -13,6 +14,8 @@ sys.path.insert(0, str(ROOT))
 
 from scripts import collect_web_sources  # noqa: E402
 from scripts.collect_web_sources import (  # noqa: E402
+    LinkRecord,
+    PageRecord,
     SourceTooLargeError,
     build_manifest,
     classify_url,
@@ -46,6 +49,9 @@ def test_collect_sources_from_local_html_fixture():
 
     kinds = {link.kind for link in page.links}
     assert {"video", "slides", "transcript", "book_or_chapter"}.issubset(kinds)
+    chapter = next(link for link in page.links if link.title == "Chapter 01 Reading")
+    assert chapter.url == normalize_url((fixture.parent / "readings/chapter-01.html").as_uri())
+    assert chapter.source == page.canonical_url
 
     manifest = build_manifest(pages)
     assert "# Source Manifest" in manifest
@@ -396,3 +402,153 @@ def test_stream_timeout_reaches_urllib_nested_socket():
     collect_web_sources._set_stream_timeout(response_like, 0.75)
 
     assert seen == [0.75]
+
+
+def test_local_canonical_is_provenance_and_relative_links_use_actual_document(tmp_path: Path):
+    index = tmp_path / "course index.html"
+    index.write_text(
+        '<title>Course</title><link rel="canonical" href="https://example.edu/course/">'
+        '<a href="readings/chapter-01.html">Chapter</a>'
+        '<a href="course index.html#details">Same document</a>',
+        encoding="utf-8",
+    )
+
+    page = collect_page(str(index))
+
+    assert page.canonical_url == "https://example.edu/course/"
+    assert page.final_url == normalize_url(index.as_uri())
+    assert [(link.title, link.url) for link in page.links] == [
+        ("Chapter", normalize_url((tmp_path / "readings/chapter-01.html").as_uri()))
+    ]
+
+
+def test_redirected_document_uses_final_url_instead_of_canonical_for_links(monkeypatch):
+    monkeypatch.setattr(
+        collect_web_sources, "read_source_with_metadata",
+        lambda *_args, **_kwargs: (
+            '<title>Course</title><link rel="canonical" href="https://archive.example/course/">'
+            '<a href="chapter.html">Chapter</a><a href="index.html#toc">Contents</a>',
+            "https://current.example/material/index.html", 200,
+        ),
+    )
+
+    page = collect_page("https://example.com/start")
+
+    assert page.canonical_url == "https://archive.example/course/"
+    assert page.final_url == "https://current.example/material/index.html"
+    assert [link.url for link in page.links] == ["https://current.example/material/chapter.html"]
+
+
+def learning_resource_row(manifest: str, title: str) -> str:
+    resources = manifest.split("## Learning Resources", 1)[1].split("## Provenance Helpers", 1)[0]
+    return next(line for line in resources.splitlines() if f"| {title} |" in line)
+
+
+def test_manifest_propagates_known_local_failure_but_keeps_unfetched_links_listed(tmp_path: Path):
+    index = tmp_path / "index.html"
+    missing = tmp_path / "readings/chapter-01.html"
+    index.write_text(
+        '<title>Course</title><link rel="canonical" href="https://example.edu/course/">'
+        '<a href="readings/chapter-01.html#intro">Missing chapter</a>'
+        '<a href="readings/unread.html">Unread chapter</a>',
+        encoding="utf-8",
+    )
+    pages = collect_sources([str(index), str(missing)])
+
+    manifest = build_manifest(pages)
+
+    failed = learning_resource_row(manifest, "Missing chapter")
+    assert "| inaccessible | inaccessible |" in failed
+    assert collect_web_sources.markdown_escape_cell(pages[1].error) in failed
+    assert "| listed | listed |  |" in learning_resource_row(manifest, "Unread chapter")
+
+
+def test_manifest_canonical_alias_does_not_inherit_unrelated_fetch_success(tmp_path: Path):
+    index = tmp_path / "index.html"
+    local_copy = tmp_path / "saved-copy.html"
+    canonical = "https://example.edu/original.html"
+    index.write_text(f'<title>Index</title><a href="{canonical}">Online original</a><a href="saved-copy.html">Local copy</a>', encoding="utf-8")
+    local_copy.write_text(f'<title>Saved page</title><link rel="canonical" href="{canonical}">', encoding="utf-8")
+
+    manifest = build_manifest(collect_sources([str(index), str(local_copy)]))
+
+    assert "| listed | listed |  |" in learning_resource_row(manifest, "Online original")
+    assert "| ok | ok |  |" in learning_resource_row(manifest, "Local copy")
+
+
+def test_manifest_reconciles_http_error_normalized_urls_without_merging_queries():
+    requested = "https://example.edu/lesson.html?edition=2"
+    index = PageRecord(
+        "https://example.edu/index.html", "https://example.edu/index.html", "Index", "web_page", "ok", "", "",
+        (
+            LinkRecord("https://example.edu/index.html", "Failed edition", "HTTPS://EXAMPLE.EDU/lesson.html?edition=2#intro", "web_page"),
+            LinkRecord("https://example.edu/index.html", "Different edition", "https://example.edu/lesson.html?edition=3", "web_page"),
+        ), final_url="https://example.edu/index.html", http_status=200, access_class="ok",
+    )
+    failed = PageRecord(requested, requested, "Lesson", "web_page", "http_403", "", "HTTP Error 403: Forbidden", (),
+                        final_url=requested, http_status=403, access_class="http_error")
+
+    manifest = build_manifest([index, failed])
+
+    assert "| http_403 | http 403 | HTTP Error 403: Forbidden |" in learning_resource_row(manifest, "Failed edition")
+    assert "| listed | listed |  |" in learning_resource_row(manifest, "Different edition")
+
+
+def test_manifest_recorded_direct_resource_is_not_claimed_as_fetched():
+    resource = "https://example.edu/slides/week1.pdf"
+    index = PageRecord(
+        "https://example.edu/index.html", "https://example.edu/index.html", "Index", "web_page", "ok", "", "",
+        (LinkRecord("https://example.edu/index.html", "Week slides", resource, "pdf"),),
+        final_url="https://example.edu/index.html", http_status=200, access_class="ok",
+    )
+    recorded = collect_web_sources.collect_source(resource)
+
+    manifest = build_manifest([index, recorded])
+
+    assert "| recorded | recorded |  |" in learning_resource_row(manifest, "Week slides")
+
+
+def test_cli_preserves_unresolvable_user_path_failure_and_readable_page():
+    unresolved = "~definitely_absent_web_source_user_6155/chapter.html"
+    fixture = ROOT / "examples/sample-web-course/index.html"
+
+    result = subprocess.run(
+        [sys.executable, str(ROOT / "scripts/collect_web_sources.py"), unresolved, str(fixture)],
+        capture_output=True, text=True, encoding="utf-8", timeout=30,
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert "# Source Manifest" in result.stdout
+    assert unresolved in result.stdout
+    # POSIX can reject ~other-user expansion; Windows can expand it to a
+    # nonexistent sibling home. Both failures must remain manifest rows.
+    assert "parse_error" in result.stdout or "inaccessible" in result.stdout
+    assert "Machine Learning Mini Course" in result.stdout
+    assert "Traceback" not in result.stderr
+
+
+def test_unusable_original_and_final_identity_do_not_invent_access_evidence(monkeypatch):
+    original = "unresolvable-source"
+    failure = PageRecord(original, "https://example.edu/alias", "Failed page", "web_page", "parse_error", "", "invalid identity", (),
+                         final_url="https://[invalid", access_class="parse_error")
+    index = PageRecord(
+        "https://example.edu/index.html", "https://example.edu/index.html", "Index", "web_page", "ok", "", "",
+        (LinkRecord("https://example.edu/index.html", "Unread alias", "https://example.edu/alias", "web_page"),),
+        final_url="https://example.edu/index.html", http_status=200, access_class="ok",
+    )
+    real_source_to_url = collect_web_sources.source_to_url
+
+    def source_to_url(value: str) -> str:
+        if value == original:
+            raise RuntimeError("cannot resolve source")
+        return real_source_to_url(value)
+
+    monkeypatch.setattr(collect_web_sources, "source_to_url", source_to_url)
+
+    manifest = build_manifest([index, failure])
+    evidence = collect_web_sources.collected_access_by_url([failure])
+
+    assert evidence == {}
+    assert "| Failed page | unresolvable-source |" in manifest
+    assert "invalid identity" in manifest
+    assert "| listed | listed |  |" in learning_resource_row(manifest, "Unread alias")

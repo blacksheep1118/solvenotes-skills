@@ -20,6 +20,8 @@ Read before collecting sources or publishing a completed collection. Resolve all
    - Process sources independently. If one URL or local HTML file fails, keep it in `source_manifest.md` with `access_status`, source type guess, and a concise error instead of dropping the source or failing the whole manifest.
    - For client-rendered pages, record the visible page URL and any legitimate public data endpoint used only to locate the endpoint. Mark helper URLs as provenance, not learning material; do not publish raw API responses or frontend bundles as study notes.
    - Record inaccessible or ambiguous sources instead of silently skipping them.
+   - Keep the actual fetch location separate from a page's canonical URL. For a supplied local HTML file, inspect its original relative links against the local file directory; a canonical online alias does not prove that online content was fetched or that local attachments exist.
+   - The collector records discovered links as `listed`; reconcile their manifest rows with any later direct reads or failures before delivery. Keep access/status fields consistent across repeated URLs and distinguish inaccessible content from an unattempted link.
 
 3. Place notes in the vault.
    - If the user provides a notes directory, inspect existing top-level folders and classify the collection into the closest existing folder.
@@ -32,6 +34,7 @@ Read before collecting sources or publishing a completed collection. Resolve all
    - Follow the scaffold lifecycle in `references/note-output.md`; do not deliver unfinished scaffolds. The builder retains Obsidian-oriented link defaults. After completing the notes, use the selected export profile for portable Markdown, GitHub, or Notion-import delivery and validate the final copy. Preserve existing Logseq page/block identities rather than treating it as a fresh database graph.
 
 4. Extract only appropriate content.
+   - Read the body before drafting a chapter. If the available material consists only of a catalog, title, or placeholder, deliver a concise source inventory and name the missing input. Keep the learning-content goal explicitly incomplete; do not inflate a placeholder into a chapter that repeats the absence of definitions, formulas, and examples. Passing link or coverage checks does not supply missing teaching content.
    - Prefer official transcripts/captions for videos when available.
    - Prefer page headings, abstracts, tables of contents, slide titles, and user-provided excerpts for books.
    - For direct PDF/PPT URLs, record the URL first, then extract the accessible content when allowed. If the source becomes a local courseware file, hand off to `$ppt-to-md-for-obsidian`.

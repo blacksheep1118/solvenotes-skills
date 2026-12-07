@@ -406,12 +406,14 @@ def collect_page(
         raw_href = href.strip()
         if not raw_href or raw_href.startswith("#"):
             continue
-        joined = urljoin(page_url, raw_href)
+        # rel=canonical identifies provenance; it does not relocate the
+        # document or change where its relative links actually point.
+        joined = urljoin(final_url, raw_href)
         parsed_link = urlparse(joined)
         if parsed_link.scheme.casefold() not in {"http", "https", "file"}:
             continue
         defragmented, fragment = urldefrag(joined)
-        page_without_fragment, _page_fragment = urldefrag(page_url)
+        page_without_fragment, _page_fragment = urldefrag(final_url)
         if fragment and normalize_url(defragmented) == normalize_url(page_without_fragment):
             continue
         absolute = normalize_url(joined)
@@ -550,7 +552,40 @@ def markdown_escape_cell(value: str) -> str:
     return normalized.replace("\\", "\\\\").replace("|", "\\|")
 
 
+def collected_access_by_url(pages: list[PageRecord]) -> dict[str, PageRecord]:
+    """Index observed access by attempted/final URL, never by canonical alias.
+
+    Fragments share a fetched document; queries remain distinct. Later input
+    attempts supersede earlier evidence for the same document.
+    """
+    evidence: dict[str, PageRecord] = {}
+    for page in pages:
+        observed: list[str] = []
+        try:
+            observed.append(source_to_url(page.original_source))
+        except (OSError, RuntimeError, ValueError):
+            # The collector already preserves this failure in Pages. A failed
+            # path/URL conversion supplies no usable identity for reconciliation.
+            pass
+        if page.final_url:
+            observed.append(page.final_url)
+        for url in observed:
+            try:
+                parsed = urlparse(url)
+                if parsed.scheme not in {"http", "https", "file"}:
+                    continue
+                if parsed.scheme in {"http", "https"} and not parsed.netloc:
+                    continue
+                document_url, _fragment = urldefrag(url)
+                identity = normalize_url(document_url)
+            except (OSError, RuntimeError, ValueError):
+                continue
+            evidence[identity] = page
+    return evidence
+
+
 def build_manifest(pages: list[PageRecord]) -> str:
+    access_by_url = collected_access_by_url(pages)
     lines = [
         "# Source Manifest",
         "",
@@ -602,9 +637,14 @@ def build_manifest(pages: list[PageRecord]) -> str:
         for link in page.links:
             if link.provenance_only:
                 continue
+            document_url, _fragment = urldefrag(link.url)
+            observed = access_by_url.get(normalize_url(document_url))
+            access = observed.access_status if observed is not None else "listed"
+            status = "ok" if access == "ok" else access.replace("_", " ")
+            error = observed.error if observed is not None else ""
             lines.append(
                 f"| {link.kind} | {markdown_escape_cell(link.title)} | {markdown_escape_cell(link.url)} | "
-                f"listed | listed |  | {markdown_escape_cell(link.source)} |"
+                f"{access} | {status} | {markdown_escape_cell(error)} | {markdown_escape_cell(link.source)} |"
             )
 
     lines.extend(

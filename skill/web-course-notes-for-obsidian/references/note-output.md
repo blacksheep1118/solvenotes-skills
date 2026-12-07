@@ -14,7 +14,7 @@
 
 Resolve syntax and delivery through `platform-workflow.md`. The scaffold builder supplies a working note layout; its wiki-link defaults do not establish compatibility with another platform. Complete source-backed content first, then adapt and validate the final output. For an existing Logseq file graph, preserve its list indentation and page/block identities.
 
-Mirror the final vault layout while working in external staging. Reuse an existing top-level category when the source clearly matches it, such as `计算机视觉` for CVPR/image papers. If no category fits, use the resolved scaffold language: Chinese creates `网络资源/<collection-title>/`, and English creates `Web Resources/<collection-title>/`. Publish the collection only after the completion checks pass, unless the user explicitly requested an in-vault draft. In the current Solvenotes workspace, publish only learning notes into Notes. Put any task manifest under `RUN_TMP`, set `SOLVENOTES_MANIFEST_ROOT` explicitly, and remove it at handoff; do not create or reuse sibling `vault_sources`. Reject a root inside Notes, including symlink resolutions; do not use the collection-local `--publish` path. Keep private mappings out of the public Skills repository and preserve note `source_files`, URLs, and page/slide markers.
+Mirror the final vault layout while working in external staging. Reuse an existing top-level category when the source clearly matches it, such as `计算机视觉` for CVPR/image papers. If no category fits, use the resolved scaffold language: Chinese creates `网络资源/<collection-title>/`, and English creates `Web Resources/<collection-title>/`. Publish a completed learning collection only after the completion checks pass, unless the user explicitly requested an in-vault draft. In the current Solvenotes workspace, publish only learning notes into Notes. Put any task manifest under `RUN_TMP`, set `SOLVENOTES_MANIFEST_ROOT` explicitly, and remove it at handoff; do not create or reuse sibling `vault_sources`. Reject a root inside Notes, including symlink resolutions; do not use the collection-local `--publish` path. Keep private mappings out of the public Skills repository and preserve note `source_files`, URLs, and page/slide markers.
 
 Each external staging collection (or a generic vault whose local contract permits it) should contain:
 
@@ -25,6 +25,8 @@ Each external staging collection (or a generic vault whose local contract permit
 `scripts/create_web_notes.py` defaults to `--language auto`. Chinese inputs, titles, or descriptions produce Chinese scaffolds under `网络资源/` with `00_学习地图.md`; English-only inputs produce English scaffolds under `Web Resources/` with `00_Learning_Map.md`. Use `--language zh|en`, `--root-folder-name`, or `--map-note-name` when the user or vault requires explicit language, placement, or entry-note naming.
 
 ## Scaffold Lifecycle
+
+A source inventory is a valid partial handoff when teaching content is unavailable. Keep it concise and label the learning goal incomplete. Deliver it in external staging or the requested output directory where project guidance permits; Solvenotes manifests still remain outside Notes. Check the inventory's source identities, format and links, and retain any `MISSING_DETAIL_NOTE` or `MISSING_PER_LINK_NOTE` findings as unmet completion requirements. Do not invent teaching content or mark a readable placeholder inaccessible just to make the completed-collection checker pass.
 
 Treat script-created notes as work in progress until all five steps are complete:
 

@@ -10,6 +10,7 @@ All notable changes to this repository are documented here.
 - Shortened main skill instructions and moved detailed source-review and project-maintenance procedures into directly linked references while preserving existing IDs, academic correctness checks, and Solvenotes-specific contracts.
 - Added portable installation/export regressions to the Linux, macOS, and Windows CI paths, plus fresh-agent evaluation tasks and a dated record distinguishing script checks from actual native-client/application trials.
 - Reorganized the user guide around task selection, client installation, and note-platform output; retained detailed script and validation references and cited primary compatibility sources.
+- Corrected web-source relative-link resolution to use the actual fetched location, reconciled discovered resource status with direct access evidence, and clarified concise partial handoffs when supplied pages contain no teaching content.
 
 - Rejected algorithm-scanner input paths containing symbolic-link loops with a concise error and exit code 2, with regressions for both direct and maintainer entry points, text/JSON modes, and path-resolution exception variants.
 - Preserved backslashes and escaped pipes when collecting web manifests, rejected malformed source tables instead of dropping resources, and limited inaccessible-resource exemptions to explicit, consistent access states.
