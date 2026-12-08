@@ -30,7 +30,9 @@ def installed_bundle(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, Pa
     notes = workspace / "学习 notes"
     notes.mkdir()
     (notes / "assets").mkdir()
-    (notes / "index.md").write_text("# Index\n\n[[Topic|学习]]\n![图](assets/example.svg)\n", encoding="utf-8")
+    (notes / "index.md").write_bytes(
+        "# Index\r\n\r\n[[Topic|学习]]\r\n![图](assets/example.svg)\r\n".encode("utf-8")
+    )
     (notes / "Topic.md").write_text("# Topic\n\nA useful explanation.\n", encoding="utf-8")
     (notes / "assets/example.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg"/>', encoding="utf-8")
     return destination, notes, unrelated
@@ -56,11 +58,12 @@ def test_each_independent_skill_exports_all_profiles_from_unrelated_cwd(
         assert report["counts"]["notes"] == 2 and report["counts"]["assets"] == 1
         assert json.loads((output / "export-report.json").read_text(encoding="utf-8")) == report
         assert (output / "assets/example.svg").read_bytes() == before["assets/example.svg"]
-        exported = (output / "index.md").read_text(encoding="utf-8")
-        if profile in {"obsidian", "logseq-file"}:
-            assert exported == before["index.md"].decode("utf-8")
-        else:
-            assert "[学习](Topic.md)" in exported and "[[Topic" not in exported
+        expected_index = before["index.md"]
+        if profile not in {"obsidian", "logseq-file"}:
+            expected_index = expected_index.replace(
+                "[[Topic|学习]]".encode("utf-8"), "[学习](Topic.md)".encode("utf-8")
+            )
+        assert (output / "index.md").read_bytes() == expected_index
     after = {p.relative_to(notes).as_posix(): p.read_bytes() for p in notes.rglob("*") if p.is_file()}
     assert after == before
 
