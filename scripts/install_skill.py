@@ -42,6 +42,7 @@ run_process = _TIMEOUT_MODULE.run
 
 SKILL_ROOT = REPO_ROOT / "skill"
 DEPENDENCIES_PATH = SKILL_ROOT / "dependencies.json"
+# The Notes lock contract uses this repository identifier for install provenance.
 SKILLS_REPOSITORY = "blacksheep1118/codex-obsidian-skills"
 INSTALL_EXCLUDED_PARTS = {"tests"}
 TRUSTED_TOP_LEVEL_ALIASES = (

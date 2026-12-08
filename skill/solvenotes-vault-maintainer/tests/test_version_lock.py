@@ -254,10 +254,19 @@ def test_installed_dependency_provenance_mismatch_is_rejected(tmp_path: Path) ->
 
 
 @pytest.mark.skipif(not (SKILLS_ROOT / ".git").exists(), reason="source-only check; installed mirrors have no Git metadata")
-def test_lock_update_is_dry_run_by_default_and_writes_only_with_flag(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    "origin",
+    (
+        "git@github.com:blacksheep1118/solvenotes-skills.git",
+        "https://github.com/blacksheep1118/codex-obsidian-skills.git",
+    ),
+    ids=("renamed", "previous"),
+)
+def test_lock_update_is_dry_run_by_default_and_writes_only_with_flag(tmp_path: Path, origin: str) -> None:
     notes_root = tmp_path / "notes"
     notes_root.mkdir()
     target_repo, commit = synthetic_target_repo(tmp_path)
+    run_git(target_repo, "remote", "add", "origin", origin)
 
     dry_run = subprocess.run(
         [
@@ -271,7 +280,6 @@ def test_lock_update_is_dry_run_by_default_and_writes_only_with_flag(tmp_path: P
             commit,
             "--verify-level",
             "metadata",
-            "--allow-local-source",
         ],
         capture_output=True,
         text=True,
@@ -293,7 +301,6 @@ def test_lock_update_is_dry_run_by_default_and_writes_only_with_flag(tmp_path: P
             commit,
             "--verify-level",
             "metadata",
-            "--allow-local-source",
             "--write",
         ],
         capture_output=True,
@@ -304,6 +311,7 @@ def test_lock_update_is_dry_run_by_default_and_writes_only_with_flag(tmp_path: P
     assert write_run.returncode == 0, write_run.stderr
     saved = json.loads((notes_root / ".github/solvenotes-skills.lock.json").read_text(encoding="utf-8"))
     assert saved["commit"] == commit
+    assert saved["repository"] == "blacksheep1118/codex-obsidian-skills"
 
 
 @pytest.mark.skipif(not (SKILLS_ROOT / ".git").exists(), reason="source-only check; installed mirrors have no Git metadata")

@@ -4,6 +4,7 @@ All notable changes to this repository are documented here.
 
 ## Unreleased
 
+- Renamed the GitHub repository to `solvenotes-skills`, updated the install links and CI badge, and accepted either GitHub origin for Notes lock updates.
 - Added explicit Codex, Claude Code, DeepSeek Harness, CodeBuddy/WorkBuddy Code CLI, WorkBuddy desktop, and generic installation targets, with identical install/update arguments, project scopes, documented environment overrides, and retained legacy Codex defaults.
 - Separated the AI host from the note-output profile. All six skills now share host-independent execution guidance, portable Markdown defaults for new notes, and explicit Obsidian, GitHub, Notion-import, and Logseq file-graph boundaries.
 - Added a standalone note exporter to every skill: source-preserving copies, resolved relative links, referenced attachments, code/math preservation, deterministic diagnostics, strict/dry-run behavior, and protection against ambiguous links, path escapes, and incompatible path collisions.

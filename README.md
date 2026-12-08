@@ -1,10 +1,10 @@
-# Portable Learning & Research Skills
+# Solvenotes Skills
 
-[![Validate Skills](https://github.com/blacksheep1118/codex-obsidian-skills/actions/workflows/validate.yml/badge.svg)](https://github.com/blacksheep1118/codex-obsidian-skills/actions/workflows/validate.yml)
+[![Validate Skills](https://github.com/blacksheep1118/solvenotes-skills/actions/workflows/validate.yml/badge.svg)](https://github.com/blacksheep1118/solvenotes-skills/actions/workflows/validate.yml)
 
 一套从资料到可用笔记、再到研究汇报的技能。适配 **Codex、Claude Code、DeepSeek Harness、WorkBuddy** 等 Agent Skills 客户端；笔记可保留 **Obsidian** 约定，也可面向 **通用 Markdown、GitHub、Notion 导入、Logseq 文件图谱**。
 
-仓库名和六个技能 ID 保持兼容。每个 `skill/<name>/` 都包含完整的指令、脚本与必要资料，单独安装后仍能运行。运行工具与笔记平台独立选择，例如用 Claude Code 维护 Obsidian，或用 Codex 准备 Notion 导入文件。
+每个 `skill/<name>/` 都包含完整的指令、脚本与必要资料，单独安装后仍能运行。运行工具与笔记平台独立选择，例如用 Claude Code 维护 Obsidian，或用 Codex 准备 Notion 导入文件。
 
 ## 先选任务
 
@@ -24,8 +24,8 @@
 需要 Git 和 Python 3.9+。先克隆仓库：
 
 ```bash
-git clone https://github.com/blacksheep1118/codex-obsidian-skills.git
-cd codex-obsidian-skills
+git clone https://github.com/blacksheep1118/solvenotes-skills.git
+cd solvenotes-skills
 ```
 
 从下面选择与你的工具对应的一条命令。Windows PowerShell 将 `python3` 换成 `py`，没有 Python launcher 时用 `python`。

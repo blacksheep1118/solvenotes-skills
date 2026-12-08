@@ -31,6 +31,7 @@ from vault_contract import (
     FULL_SHA_RE,
     MAINTAINER_SKILL,
     REQUIRED_SKILLS,
+    SKILLS_GITHUB_REPOSITORY,
     SKILLS_REPOSITORY,
     dependency_graph_digest,
     lock_path,
@@ -101,15 +102,15 @@ def verify_repository_identity(skills_root: Path, *, allow_local_source: bool = 
         if allow_local_source:
             return
         raise ValueError(
-            f"Skills repository has no remote.origin.url; expected {SKILLS_REPOSITORY} "
+            f"Skills repository has no remote.origin.url; expected {SKILLS_GITHUB_REPOSITORY} "
             "(use --allow-local-source only for an explicit isolated local test)"
         )
     actual = normalize_repository_url(origin)
-    if actual != SKILLS_REPOSITORY:
+    if actual not in (SKILLS_GITHUB_REPOSITORY, SKILLS_REPOSITORY):
         if allow_local_source and (origin.startswith(("/", "./", "../")) or origin.startswith("file://")):
             return
         raise ValueError(
-            f"Skills origin does not match {SKILLS_REPOSITORY}: {origin!r}"
+            f"Skills origin does not match {SKILLS_GITHUB_REPOSITORY}: {origin!r}"
         )
 
 

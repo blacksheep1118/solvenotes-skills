@@ -129,7 +129,7 @@ python scripts/validate_all.py
 ## 验证范围
 
 - **已实际执行：**本地脚本、安装后运行、文件转换、来源与内容复核、上述独立任务试用、PPTX 生成/重新打开/PDF 渲染。
-- **独立记录：**GitHub Actions 的 Linux / macOS / Windows 与 Python 版本矩阵。每个提交的实际状态见 [Actions](https://github.com/blacksheep1118/codex-obsidian-skills/actions/workflows/validate.yml)，不能仅凭配置文件认定已通过。
+- **独立记录：**GitHub Actions 的 Linux / macOS / Windows 与 Python 版本矩阵。每个提交的实际状态见 [Actions](https://github.com/blacksheep1118/solvenotes-skills/actions/workflows/validate.yml)，不能仅凭配置文件认定已通过。
 - **尚未执行：**在 Codex、Claude Code、DeepSeek Harness、WorkBuddy 桌面客户端内逐一加载并完成任务；在 Obsidian、Notion、Logseq 等原生应用中逐一导入并检查视觉效果。当前兼容结论依据官方格式/路径、安装执行与文件级验证。
 - **明确边界：**Notion 导出是导入准备；Logseq profile 面向传统文件图谱，不是 DB 图谱迁移；通用 Markdown 不是原生数据库、历史记录或同步服务迁移。
 

@@ -13,6 +13,8 @@ from typing import Any
 
 CURRENT_VAULT_CONTRACT_VERSION = 2
 CURRENT_LOCK_SCHEMA_VERSION = 2
+SKILLS_GITHUB_REPOSITORY = "blacksheep1118/solvenotes-skills"
+# Schema v2 locks and installed provenance use this repository identifier.
 SKILLS_REPOSITORY = "blacksheep1118/codex-obsidian-skills"
 MAINTAINER_SKILL = "solvenotes-vault-maintainer"
 ALGORITHM_JOB_SKILL = "algorithm-job-notes-for-obsidian"

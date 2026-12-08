@@ -27,11 +27,11 @@ from vault_contract import (
     CURRENT_LOCK_SCHEMA_VERSION,
     INSTALL_EXCLUDED_PARTS,
     REQUIRED_SKILLS,
+    SKILLS_REPOSITORY,
     dependency_graph_digest,
 )
 
 FULL_SHA_RE = re.compile(r"^[0-9a-f]{40}$")
-EXPECTED_REPOSITORY = "blacksheep1118/codex-obsidian-skills"
 EXPECTED_MAINTAINER = "solvenotes-vault-maintainer"
 ALLOWED_TOP_LEVEL = {"agent", "notes", "skills"}
 
@@ -169,7 +169,7 @@ def verify(archive_path: Path, sidecar_path: Path | None = None) -> dict[str, ob
                 and isinstance(contract_version, int)
                 and isinstance(lock_payload, dict)
                 and lock_payload.get("schema_version") == CURRENT_LOCK_SCHEMA_VERSION
-                and lock_payload.get("repository") == EXPECTED_REPOSITORY
+                and lock_payload.get("repository") == SKILLS_REPOSITORY
                 and lock_payload.get("maintainer_skill") == EXPECTED_MAINTAINER
                 and lock_payload.get("commit") == skills_commit
                 and lock_payload.get("contract_version") == contract_version
