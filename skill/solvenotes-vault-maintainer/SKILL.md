@@ -133,7 +133,7 @@ not create them as new job directions.
 
 ## Evidence And Assumption Gate
 
-Read each affected note before editing, preserve useful content and evidence, and distinguish structural findings from factual conclusions. Read `references/maintenance-review.md` for semantic corrections, cross-version results, source locators, implementation/documentation differences, and evidence gaps. Read `references/sentence-review.md` only for claim-level ledger work.
+Read each affected note before editing, preserve useful content and evidence, and distinguish structural findings from factual conclusions. Read `references/maintenance-review.md` for semantic corrections, cross-version results, source locators, implementation/documentation differences, and evidence gaps. For explicit sentence-by-sentence review or claim-level evidence records, read [sentence review](references/sentence-review.md). For ordered batches and independent study, apply the [study checks](references/maintenance-review.md#ordered-study-review).
 
 Treat naturalness and certainty scans as contextual review candidates. Preserve sound theorem statements, negations, quotations, and technical terms; improve the explanation rather than mechanically replacing keywords. Missing courseware limits source fidelity, while independent factual verification can still proceed.
 

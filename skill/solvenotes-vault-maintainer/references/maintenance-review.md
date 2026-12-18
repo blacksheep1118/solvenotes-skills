@@ -4,7 +4,15 @@ Read before a semantic correction, content migration, or claim-level audit. Refe
 
 ## Contents
 
+- [Ordered study review](#ordered-study-review)
 - [Evidence And Assumption Gate](#evidence-and-assumption-gate)
+
+## Ordered study review
+
+- Preserve the requested order. If none is specified, state the stable ordering used. For Git path order, read `git ls-files -z -- '*.md'` as NUL-delimited paths. Distinguish tracked learning pages, local additions, rules and hidden templates. Do not silently include or discard local edits. Capture the starting list and pre-edit bytes for the current batch in `RUN_TMP`.
+- Walk each main page in order and check dependent summaries against the same evidence. A targeted correction on a later page does not finish that page. Keep the next unread path separate from the last changed path. If a file changed or moved between batches, reconcile it against the earlier scope before advancing.
+- Test independent study with the source and neighboring tabs closed. Can the reader explain the first unfamiliar term, reconstruct the decisive step, check the answer and tell when it changes? Repair the first gap in place. For technical procedures, trace a success and a plausible failure from input through the configured service to the observed output. Distinguish a proposal from execution, execution from task success, and saved state from external effects.
+- Compare baseline and final validation against the same version. Keep whole-vault structural findings, semantic review, original-source coverage and actual execution separate. On a partial handoff, give the completed range, gaps, denominator and next unread page in chat. Do not leave a progress page in the vault or infer semantic coverage from a scan.
 
 ## Evidence And Assumption Gate
 

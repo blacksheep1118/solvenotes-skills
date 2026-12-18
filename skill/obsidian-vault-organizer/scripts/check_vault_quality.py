@@ -21,6 +21,7 @@ except ImportError:
 
 
 TEMPLATE_RE = re.compile(r"(相关知识链接|TODO|FIXME|TBD|待补|待完善)")
+FORMAT_FIELD_CONTEXT_RE = re.compile(r"`[^`\n]*\.format\b[^`\n]*`|格式字符串|字符串格式化")
 SOLVENOTES_STUDY_RE = re.compile(
     r"(待补充|占位|空话|套话|泛泛|交作业式|神谕|需要注意的是|"
     r"P\(UO\)|L\(UO\)|软件工程：风险管理复习与 RMMM|"
@@ -435,7 +436,16 @@ def find_vault_issues(
             if TEMPLATE_RE.search(masked_line):
                 issues.append(relative_issue(root, path, "template_residue", f"line {line_number} contains leftover template text"))
             for residue_pattern in residue_patterns:
-                if residue_pattern.search(masked_line):
+                candidate = masked_line
+                # In a formatting example, 占位符 names a replacement field.
+                # Keep other markers on the line and all user-supplied patterns intact.
+                if (
+                    residue_pattern is SOLVENOTES_STUDY_RE
+                    and "占位符" in masked_line
+                    and FORMAT_FIELD_CONTEXT_RE.search(line)
+                ):
+                    candidate = masked_line.replace("占位符", "   ")
+                if residue_pattern.search(candidate):
                     issues.append(relative_issue(root, path, "strict_study_residue", f"line {line_number} contains profile or custom study-note residue"))
                     break
             if strict_study and masked_line.strip() == "## 知识链接":

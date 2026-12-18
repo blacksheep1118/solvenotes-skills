@@ -261,6 +261,33 @@ def test_solvenotes_profile_controls_project_specific_strict_residue(tmp_path: P
     assert "strict_study_residue" in issue_kinds(solvenotes_issues)
 
 
+@pytest.mark.parametrize(
+    ("sentence", "flagged"),
+    [
+        ("没有 `.format` 占位符时，给 `template.format(name=x)` 传参也不会插入姓名。", False),
+        ("格式字符串中的占位符决定输出顺序。", False),
+        ("此处占位", True),
+        ("占位符", True),
+        ("`str.format` 使用占位符。另一道题先占位。", True),
+        ("`str.format` 使用占位符。后面还有套话。", True),
+    ],
+)
+def test_format_fields_are_distinct_from_unfinished_notes(tmp_path: Path, sentence: str, flagged: bool):
+    vault = tmp_path / "vault"
+    write(vault / "note.md", f"# Note\n\n{sentence}\n")
+    issues = find_vault_issues(vault, strict_study=True, profile="solvenotes")
+    assert ("strict_study_residue" in issue_kinds(issues)) is flagged
+
+
+def test_custom_pattern_can_still_flag_format_fields(tmp_path: Path):
+    vault = tmp_path / "vault"
+    write(vault / "note.md", "# Note\n\n`str.format` 中的占位符对应哪些参数？\n")
+    patterns = tmp_path / "patterns.txt"
+    write(patterns, "text:占位符\n")
+    issues = find_vault_issues(vault, profile="solvenotes", pattern_files=[patterns])
+    assert "strict_study_residue" in issue_kinds(issues)
+
+
 def test_pattern_file_adds_custom_residue_patterns(tmp_path: Path):
     vault = tmp_path / "vault"
     patterns = tmp_path / "patterns.txt"

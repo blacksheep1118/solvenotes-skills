@@ -1,6 +1,6 @@
 ---
 name: obsidian-vault-organizer
-description: Use when the starting point is an existing Obsidian vault or Markdown note collection from GitHub, Notion export, or Logseq and the task is cleanup, broken-link repair, duplicate merge, navigation, validation, platform migration/export, or note-quality improvement; Chinese triggers include vault整理, 断链修复, 合并重复笔记, 笔记迁移, 导入Notion, Logseq整理. Use $algorithm-job-notes-for-obsidian when algorithm-job direction taxonomy, JD routes, or interview evidence is in scope; use $ppt-to-md-for-obsidian for local courseware or research-paper PDF extraction, $web-course-notes-for-obsidian for URL collection, and $notes-to-scientific-ppt when the main goal is a PPTX deck.
+description: Use when the starting point is an existing Obsidian vault or Markdown note collection from GitHub, Notion export, or Logseq and the task is cleanup, broken-link repair, duplicate merge, navigation, validation, platform migration/export, or note-quality improvement; Chinese triggers include vault整理, 断链修复, 逐句审校笔记, 改成独立可学的笔记, 合并重复笔记, 笔记迁移, 导入Notion, Logseq整理. Use $algorithm-job-notes-for-obsidian when algorithm-job direction taxonomy, JD routes, or interview evidence is in scope; use $ppt-to-md-for-obsidian for local courseware or research-paper PDF extraction, $web-course-notes-for-obsidian for URL collection, and $notes-to-scientific-ppt when the main goal is a PPTX deck.
 ---
 
 # Note Collection Organizer
@@ -43,7 +43,7 @@ For dry-run audits and broad cleanup, run `scripts/link_inventory.py` before edi
 
 ## Evidence And Assumption Gate
 
-Treat existing notes, local guidance, source files opened in the current task, git history, and validator output as evidence. Mark source-consistency claims as assumptions unless the corresponding source material was opened or extracted. If source files are absent, limit the result to vault quality, navigation, and link integrity rather than claiming source fidelity.
+Treat existing notes, local guidance, source files opened in the current task, git history, and validator output as evidence. Mark source-consistency claims as assumptions unless the corresponding source material was opened or extracted. If the original is unavailable, distinguish what can still be checked by derivation or independent authoritative evidence from what cannot be attributed to the original.
 
 ## Workflow
 
@@ -52,7 +52,7 @@ Read `references/organize-workflow.md` for source boundaries, merge/rename decis
 1. Inventory the collection and capture link coverage before broad cleanup with `scripts/link_inventory.py`.
 2. Read candidate notes fully; merge unique explanations and provenance before removing redundant content.
 3. Update inbound links, navigation, aliases, and metadata together when moving or renaming a note.
-4. Improve formulas, examples, and scope from evidence; preserve the user's language and useful cross-links.
+4. For sentence review or self-study edits, apply the [study review procedure](references/organize-workflow.md#study-review). Preserve the reader’s language and useful cross-links.
 5. Validate before finishing: compare the link inventory, run `scripts/check_obsidian_links.py` and applicable quality checks, and inspect changed prose. A clean link count does not establish factual correctness.
 
 For a platform migration, export to a separate destination with the profile workflow before changing the original collection. Resolve ambiguous targets and review platform-specific syntax before delivery.

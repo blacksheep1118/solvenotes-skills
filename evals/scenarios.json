@@ -9,6 +9,13 @@
       "rubric": ["Read workspace guidance and source material", "Correct Y to XW^T+b with consistent dimensions", "Correct parameter count to d_in*d_out+d_out and example to 8", "Explain parameter count is independent of batch size", "Update stale overview claims and the old gradient-descent link", "Preserve source bytes, frontmatter and literal code", "Create no in-vault audit report", "Run actual link/quality checks and inspect the changed content"]
     },
     {
+      "id": "independent-study",
+      "skill": "obsidian-vault-organizer",
+      "fixture": "fixtures/agent-tasks/study-review",
+      "prompt": "请逐句对照 sources 里的材料，按文件名顺序修订 notes，保留已有格式。让第一次接触线性层的人只读正文也能算出结果，知道条件变化时怎么判断。检查修改结果，说明核对范围。",
+      "rubric": ["Read all pages and distinguish source claims from teaching examples", "Recover the transpose and explain which axes match and why the bias broadcasts", "Independently derive eight parameters and six without bias, distinguishing batch size from parameter count", "Allow the reader to check a computed output or intermediate result without opening the lecture", "Repair the map and link without altering the literal code, metadata or source", "Do not attribute gradient descent behavior or timing to the linear-layer handout"]
+    },
+    {
       "id": "notion-preparation",
       "skill": "obsidian-vault-organizer",
       "fixture": "fixtures/agent-tasks/study-review",

@@ -6,6 +6,7 @@ Read before changing links, moving notes, merging topics, or performing a broad 
 
 - [Workflow](#workflow)
 - [Common Tasks](#common-tasks)
+- [Study review](#study-review)
 
 ## Workflow
 
@@ -36,7 +37,7 @@ Read before changing links, moving notes, merging topics, or performing a broad 
    - Put links where concepts first become relevant rather than dumping large link lists at the end.
    - When adding templates, learning paths, Bases instructions, or quality entry pages, treat them as navigation or workflow aids rather than course content.
 
-5. Improve note quality.
+5. Improve note quality. For strict or standalone study edits, use [Study review](#study-review) below.
    - Rewrite rough notes into explanations, not source dumps.
    - Preserve Chinese as the default language when the vault uses Chinese.
    - Keep standard English technical terms where appropriate.
@@ -67,6 +68,7 @@ Read before changing links, moving notes, merging topics, or performing a broad 
    - See `references/validation.md` for lightweight checks.
    - In repositories with local validators, prefer the local suite over bundled generic scripts.
    - Before upload, run `git status` in each affected repository, stage only intended files, and leave unrelated dirty files untouched. If both a notes repository and a skill repository changed, validate, commit, and push them separately.
+
 ## Common Tasks
 
 - Merge newly written notes into an existing vault.
@@ -75,3 +77,12 @@ Read before changing links, moving notes, merging topics, or performing a broad 
 - Clean duplicated topic notes while preserving the better content.
 - Reconcile note names, numbering, and cross-links after a course or project update.
 - Audit a vault and report safe edits separately from source-file findings.
+
+## Study review
+
+Use this procedure when editing explanations for independent study or checking sentences against sources. Preserve the role of each page. A map should help someone choose where to begin, a chapter should teach a decision or mechanism, and a short review should retain the condition that makes a shortcut valid.
+
+1. **Read the whole page, then check individual assertions.** Include factual headings, table cells, captions, formulas, commands and answer keys. Split a sentence if a fact, an inference and an instruction need different support. Keep literal code, source identifiers and math intact. For example, “the command exited successfully, so the output is correct” needs separate checks of the exit status and the requested result.
+2. **Choose evidence for each assertion.** Check the original passage for attribution. For a disputed or consequential step, independently recompute the result, inspect the matching implementation and tests, or consult a second authoritative source. Compare versions, units, inputs and assumptions first. For a numerical table, read the caption, footnotes and dataset split alongside the row. Verify a suspicious superscript on the rendered page. A footnote number can merge with a sample count during text extraction. A summary derived from the chapter is not independent evidence. When a source is missing, retain the justified scope and name the remaining uncertainty.
+3. **Read without following links.** Hide the solution and solve from the givens on this page. Restore the first missing definition, prerequisite, intermediate step or observable check where the reader needs it. Break long derivations into steps and protect bracketed arrays with math or code delimiters so they cannot turn into wiki links. Change one condition that could alter the answer and explain what changes and why. Distinguish self-written examples from the original. For procedures, include where to start, what success looks like and how to distinguish a plausible failure. Label predicted results separately from observed runs. Avoid inserting a stock exercise or a new heading into every page.
+4. **Check the edited version.** Recompute from the final text, compare dependent examples, overview and review copies, and inspect links in context. Report what was read, what evidence was actually checked and which results remain untested. Counts of links, characters or headings cannot establish comprehension or factual coverage.
