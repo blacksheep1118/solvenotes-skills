@@ -41,6 +41,7 @@ The checker scans Markdown inline destinations, used full/collapsed/shortcut ref
 - `[text](path/to/file.md)`
 - `[[path/to/file|label]]`
 - `[[file stem]]`
+- In [Obsidian tables](https://help.obsidian.md/advanced-syntax), write `[[Unit/Page\|Read]]` for a label or `![[chart.png\|200]]` for an image width. Check `[[Unit/Page#Detail\|Read]]` against the heading `Detail` in `Unit/Page.md`. Keep the escaped separator when editing the table.
 - `[display text][reference]`, `[display text][]`, and `[reference]` with a matching `[reference]: path/to/file.md "title"` definition
 
 The generic command scans Markdown files under the selected root, including hidden folders such as `.obsidian/templates`. The Solvenotes maintainer gate uses its existing learning-note inventory and excludes `.obsidian/templates` from both source and Markdown target resolution. The checker tests whether a destination resolves within the selected vault. It does not judge whether a link is useful, whether the relationship is conceptually correct, or whether a backlink should exist. Review those choices in context; do not add reciprocal links just to make links mechanically bidirectional.

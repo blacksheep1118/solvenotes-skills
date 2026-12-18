@@ -14,7 +14,7 @@ import sys
 from urllib.parse import unquote
 
 try:
-    from .check_obsidian_links import COMMENT_SPAN_RE, count_block_math_delimiters, text_without_code
+    from .check_obsidian_links import COMMENT_SPAN_RE, count_block_math_delimiters, split_wiki_target, text_without_code
     from .markdown_links import (
         MARKDOWN_IMAGE_RE,
         MARKDOWN_LINK_RE,
@@ -22,7 +22,7 @@ try:
     )
     from .safe_io import safe_write_text
 except ImportError:
-    from check_obsidian_links import COMMENT_SPAN_RE, count_block_math_delimiters, text_without_code
+    from check_obsidian_links import COMMENT_SPAN_RE, count_block_math_delimiters, split_wiki_target, text_without_code
     from markdown_links import (
         MARKDOWN_IMAGE_RE,
         MARKDOWN_LINK_RE,
@@ -213,10 +213,6 @@ def markdown_files(inputs: list[Path], exclude_paths: set[Path] | None = None) -
         elif path.is_file() and path.suffix.lower() == ".md" and not is_excluded(path, excluded):
             files.append(path)
     return sorted(dict.fromkeys(files))
-
-
-def split_wiki_target(value: str) -> str:
-    return value.split("|", 1)[0].split("#", 1)[0].strip()
 
 
 def build_vault_index(vault_root: Path, exclude_paths: set[Path] | None = None) -> dict[str, list[Path]]:

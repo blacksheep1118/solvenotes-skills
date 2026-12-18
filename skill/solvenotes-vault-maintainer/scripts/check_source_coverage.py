@@ -27,6 +27,7 @@ from notes_utils import (
     source_manifest_rel,
     split_frontmatter,
     split_table_row,
+    split_wiki_target,
 )
 
 EXPECTED_HEADER = "| 源文件 | 类型 | 页/slide/记录数 | 抽取方式 | 对应笔记 | 覆盖状态 | 例题状态 | 限制说明 | 最后检查日期 |"
@@ -119,9 +120,9 @@ def _is_support_path(path: Path, root: Path) -> bool:
 
 def _wikilink_targets(cell: str) -> set[str]:
     return {
-        raw.split("|", 1)[0].split("#", 1)[0].strip()
+        target
         for raw in re.findall(r"\[\[([^\]]+)\]\]", cell)
-        if raw.split("|", 1)[0].split("#", 1)[0].strip()
+        if (target := split_wiki_target(raw))
     }
 
 

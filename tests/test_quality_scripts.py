@@ -346,3 +346,34 @@ def test_course_note_checker_allows_single_exam_review_with_audit(tmp_path: Path
 
     assert result.returncode == 0
     assert "course_note_issues 0" in result.stdout
+
+
+def test_table_alias_checker_keeps_paths_fragments_and_real_errors(tmp_path: Path) -> None:
+    from scripts.check_obsidian_links import check_links
+
+    (tmp_path / "B.md").write_text("# Title\n\n## Detail\n\nText ^tag\n", encoding="utf-8")
+    (tmp_path / "pic.png").write_bytes(b"attachment")
+    (tmp_path / "A.md").write_text(
+        "| Name | Link |\n|---|---|\n"
+        r"| Note | [[B\|visible]] |" "\n"
+        r"| Heading | [[B#Detail\|visible]] |" "\n"
+        r"| Block | [[B#^tag\|visible]] |" "\n"
+        r"| Image | ![[pic.png\|200]] |" "\n"
+        r"| Missing | [[Lost\|B]] |" "\n"
+        r"| Bad anchor | [[B#Missing\|Detail]] |" "\n"
+        r"| Code | `[[Missing\|label]]` |" "\n"
+        r"| Self | [[A\|here]] |" "\n"
+        "[[B|ordinary]]\n", encoding="utf-8",
+    )
+    broken, self_links, checked = check_links(tmp_path)
+    assert checked == 8
+    assert [issue.target for issue in broken] == ["Lost", "B#Missing"]
+    assert [issue.target for issue in self_links] == ["A"]
+
+
+def test_table_alias_preserves_unrelated_backslashes() -> None:
+    from scripts.check_obsidian_links import WIKI_LINK_CHECK_RE, WIKI_LINK_RE
+
+    raw = r"[[folder\name\|one]] [[two\\|label]] [[trailing\]] [[regular|four]]"
+    for pattern in (WIKI_LINK_RE, WIKI_LINK_CHECK_RE):
+        assert pattern.findall(raw) == [r"folder\name", "two\\\\", "trailing\\", "regular"]

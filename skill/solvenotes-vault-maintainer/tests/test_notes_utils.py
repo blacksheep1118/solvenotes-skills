@@ -1288,3 +1288,8 @@ def test_manifest_writer_breaks_external_hardlink(
     assert outside.read_text(encoding="utf-8") == "original\n"
     assert manifest.read_text(encoding="utf-8") == "changed\n"
     assert manifest.stat().st_ino != outside.stat().st_ino
+
+
+def test_table_alias_preserves_raw_diagnostics_and_ignores_code() -> None:
+    text = r"| [[Unit/Page\|see]] | [[Other#Topic\|read]] | `[[A\|ignore]]` | ![[p.png\|10]] |"
+    assert wikilinks(text) == [(r"Unit/Page\|see", "Unit/Page"), (r"Other#Topic\|read", "Other")]

@@ -1070,3 +1070,10 @@ def test_build_scientific_deck_rejects_output_symlink_components(tmp_path: Path,
         assert not outside_target.exists()
     else:
         assert outside_target.read_bytes() == original
+
+
+def test_table_alias_follows_note_when_collecting_deck_sources(tmp_path: Path) -> None:
+    start, end = tmp_path / "A.md", tmp_path / "B.md"
+    start.write_text("| A | B |\n|---|---|\n" r"| 1 | [[B\|reading]] |", encoding="utf-8")
+    end.write_text("# Detail", encoding="utf-8")
+    assert set(collect_linked_markdown_files([start], tmp_path, 1)) == {start, end}

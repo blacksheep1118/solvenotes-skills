@@ -20,6 +20,7 @@ from notes_utils import (
     read_text_with_version,
     rel,
     split_frontmatter,
+    split_wiki_target,
     write_text_if_changed,
 )
 
@@ -115,7 +116,7 @@ def source_mapping() -> dict[str, list[str]]:
         source = cells[0].strip("`")
         note_cell = cells[4]
         for raw in re.findall(r"\[\[([^\]]+)\]\]", note_cell):
-            target = raw.split("|", 1)[0].split("#", 1)[0].strip()
+            target = split_wiki_target(raw)
             if target:
                 mapping[target].add(source)
                 mapping[f"{target}.md"].add(source)

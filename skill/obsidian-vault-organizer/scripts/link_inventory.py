@@ -16,6 +16,7 @@ try:
     from .markdown_links import MARKDOWN_IMAGE_RE, split_destination_suffix
     from .check_obsidian_links import (
         MARKDOWN_LINK_RE,
+        WIKI_LINK_RE,
         is_external as is_external_target,
         text_without_code,
         unescape_markdown_destination,
@@ -26,6 +27,7 @@ except ImportError:
     from markdown_links import MARKDOWN_IMAGE_RE, split_destination_suffix
     from check_obsidian_links import (
         MARKDOWN_LINK_RE,
+        WIKI_LINK_RE,
         is_external as is_external_target,
         text_without_code,
         unescape_markdown_destination,
@@ -33,7 +35,6 @@ except ImportError:
     from check_vault_quality import markdown_files as safe_markdown_files
 
 
-WIKI_LINK_RE = re.compile(r"\[\[([^\]|#]+)(?:#[^\]|]+)?(?:\|[^\]]+)?\]\]")
 EXTERNAL_URL_RE = re.compile(r"\b(?:https?://|mailto:)[^\s<>\]]+")
 @dataclass(frozen=True)
 class FileInventory:

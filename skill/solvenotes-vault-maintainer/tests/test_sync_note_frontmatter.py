@@ -92,3 +92,10 @@ def test_normalized_text_is_idempotent(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setattr(snf, "read_text", read_once_normalized)
 
     assert snf.normalized_text(path, None, source_map) == first
+
+
+def test_table_alias_in_source_mapping(monkeypatch) -> None:
+    row = ["lecture.pdf", "", "", "", r"[[Unit/Page\|reading]]"]
+    monkeypatch.setattr(snf, "manifest_rows", lambda: [(None, row)])
+    monkeypatch.setattr(snf, "markdown_files", lambda: [snf.ROOT / "Unit/Page.md"])
+    assert snf.source_mapping() == {"Unit/Page.md": ["lecture.pdf"]}

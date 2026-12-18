@@ -643,3 +643,8 @@ def test_source_coverage_cli_rejects_unsafe_notes_directory_symlink(
     assert result.returncode == 1, result.stdout + result.stderr
     payload = json.loads(result.stdout)
     assert payload["issue_counts"]["SOURCE_MANIFEST_BOUNDARY_UNSAFE"] >= 1
+
+
+def test_table_alias_in_source_contract() -> None:
+    cell = r"[[Unit/Page\|first]] [[Unit/Page#Example\|second]] [[Unit/Next|next]]"
+    assert csc._wikilink_targets(cell) == {"Unit/Page", "Unit/Next"}

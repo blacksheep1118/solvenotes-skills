@@ -260,3 +260,10 @@ def test_link_inventory_obeys_quoted_destination_and_blank_label_boundaries(
     assert inventory["files"][0]["external_links"] == [
         "https://raw.example/resource"
     ]
+
+
+def test_table_alias_counts_one_distinct_target(tmp_path: Path) -> None:
+    write(tmp_path / "A.md", r"| [[Unit/Page\|first]] | [[Unit/Page|second]] |")
+    inv = build_inventory(tmp_path)
+    assert inv["files"][0]["wiki_links"] == ["Unit/Page", "Unit/Page"]
+    assert inv["totals"]["unique_targets"] == 1

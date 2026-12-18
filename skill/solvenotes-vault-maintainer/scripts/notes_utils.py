@@ -14,6 +14,11 @@ import sys
 from pathlib import Path
 from typing import BinaryIO, Callable, NoReturn
 
+try:
+    from .check_obsidian_links import split_wiki_target
+except ImportError:
+    from check_obsidian_links import split_wiki_target
+
 # Source-manifest normalization uses an explicit date rather than wall-clock
 # time so that `--check` remains deterministic in CI.
 DEFAULT_LAST_CHECKED = "2026-07-30"
@@ -1294,7 +1299,7 @@ def wikilinks(text: str) -> list[tuple[str, str]]:
         raw = match.group(1).strip()
         if not raw:
             continue
-        target = raw.split("|", 1)[0].split("#", 1)[0].strip()
+        target = split_wiki_target(raw)
         if target:
             matches.append((raw, target))
     return matches

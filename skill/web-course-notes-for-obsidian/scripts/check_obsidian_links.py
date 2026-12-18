@@ -50,8 +50,12 @@ except ImportError:
         except ImportError:
             from shared.safe_io import ensure_safe_input_directory
 
-WIKI_LINK_RE = re.compile(r"\[\[([^\]|#]+)(?:#[^\]|]+)?(?:\|[^\]]+)?\]\]")
-WIKI_LINK_CHECK_RE = re.compile(r"\[\[([^\]|]+)(?:\|[^\]]+)?\]\]")
+# In Obsidian tables a single backslash escapes the alias or image-size
+# separator. Let the separator consume it, keeping paths and anchors intact.
+_WIKI_SEPARATOR = r"(?:(?<!\\)\\)?\|"
+_WIKI_SUFFIX = rf"(?:{_WIKI_SEPARATOR}[^\]]+)?\]\]"
+WIKI_LINK_RE = re.compile(r"\[\[([^\]|#]+?)(?:#[^\]|]+)?" + _WIKI_SUFFIX)
+WIKI_LINK_CHECK_RE = re.compile(r"\[\[([^\]|]+?)" + _WIKI_SUFFIX)
 LINE_ENDING_PATTERN = r"(?:\r\n|\r(?!\n)|(?<!\r)\n)"
 BLANK_LINE_RE = re.compile(LINE_ENDING_PATTERN + r"[ \t]*" + LINE_ENDING_PATTERN)
 URI_SCHEME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
@@ -548,6 +552,11 @@ def _is_escaped(text: str, index: int) -> bool:
         backslashes += 1
         cursor -= 1
     return backslashes % 2 == 1
+
+
+def split_wiki_target(value: str) -> str:
+    """Extract the note path from the text inside double brackets."""
+    return re.split(_WIKI_SEPARATOR, value, maxsplit=1)[0].partition("#")[0].strip()
 
 
 def _is_wiki_search_target(target: str) -> bool:

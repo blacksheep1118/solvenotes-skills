@@ -1597,3 +1597,9 @@ def test_resolve_note_target_requires_exact_regular_nonsymlink_path(
     symlinked_root = tmp_path / "symlinked-notes"
     symlinked_root.symlink_to(real_root, target_is_directory=True)
     assert resolve_note_target(symlinked_root / "course", "Owner.md") is None
+
+
+def test_table_alias_in_course_source_targets() -> None:
+    from scripts.check_source_coverage import WIKI_LINK_RE
+
+    assert WIKI_LINK_RE.findall(r"| [[Unit/Page\|reading]] | [[Next#Part\|next]] |") == ["Unit/Page", "Next"]

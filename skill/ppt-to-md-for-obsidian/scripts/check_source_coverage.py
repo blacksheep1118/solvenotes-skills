@@ -14,10 +14,10 @@ import unicodedata
 from typing import Optional
 
 try:
-    from .check_obsidian_links import COMMENT_SPAN_RE, text_without_code
+    from .check_obsidian_links import COMMENT_SPAN_RE, WIKI_LINK_RE, text_without_code
     from .safe_io import ensure_safe_input_directory
 except ImportError:
-    from check_obsidian_links import COMMENT_SPAN_RE, text_without_code
+    from check_obsidian_links import COMMENT_SPAN_RE, WIKI_LINK_RE, text_without_code
     from safe_io import ensure_safe_input_directory
 
 
@@ -73,7 +73,6 @@ SOURCE_FILE_MARKER_RE = re.compile(
     r"\.(?:pdf|pptx?)(?:\b|(?=[`#?]))",
     re.I,
 )
-WIKI_LINK_RE = re.compile(r"\[\[([^]|#]+)(?:#[^]|]+)?(?:\|[^\]]+)?\]\]")
 CHAPTER_RE = re.compile(r"第\s*([零〇一二三四五六七八九十百\d]+)\s*[章节章]")
 LECTURE_RE = re.compile(r"第\s*([零〇一二三四五六七八九十百\d]+)\s*[讲講]|lecture\s*0*(\d+[a-z]?)", re.I)
 EVIDENCE_MARKERS = ("来源", "源资料", "源课件", "补充题", "页/slide")
