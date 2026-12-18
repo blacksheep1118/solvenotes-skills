@@ -135,7 +135,7 @@ def test_pdf_repairs_paired_surrogates_within_one_page(monkeypatch):
     assert result.pages == [text + "\U0001d400"]
 
 
-@pytest.mark.parametrize("damaged", ["\ud835", "\udc00", "\ufffd"])
+@pytest.mark.parametrize("damaged", ["\ud835", "\udc00", "\ufffd", "\x00", "\x10"])
 def test_pdf_prefers_clean_fallback_for_damaged_text(monkeypatch, damaged):
     text = "This page has long but partially corrupted text "
     monkeypatch.setattr(extract_pdf_text, "extract_with_pypdf", lambda _: [text + damaged])
@@ -143,6 +143,24 @@ def test_pdf_prefers_clean_fallback_for_damaged_text(monkeypatch, damaged):
     result = extract_pdf_text.choose_backend(b"pdf")
     assert result.name == "pdfplumber"
     assert result.pages == [text + "x"]
+
+
+def test_pdf_replaces_non_layout_controls_without_hiding_adjacent_text():
+    layout = "a\tb\nc\rd\f"
+    broken = "\x00x\x01+\x02y\x03=\x10z\x11\x1d\x1f\x7f"
+    text = layout + broken + "\ud835\udc00"
+    expected = layout + "\ufffdx\ufffd+\ufffdy\ufffd=\ufffdz\ufffd\ufffd\ufffd\ufffd\U0001d400"
+    assert extract_pdf_text.normalize_page(text) == expected
+
+
+def test_pdf_does_not_swap_nonempty_pages_during_retry(monkeypatch):
+    text = "Enough text to pass the per-page length check."
+    monkeypatch.setattr(extract_pdf_text, "extract_with_pypdf", lambda _: [text, text + "\ufffd", ""])
+    monkeypatch.setattr(extract_pdf_text, "extract_with_pdfplumber", lambda _: [text, "", text * 4])
+    monkeypatch.setattr(extract_pdf_text, "extract_with_pdftotext", lambda _: [])
+    result = extract_pdf_text.choose_backend(b"pdf")
+    assert result.name == "pypdf"
+    assert extract_pdf_text.replacement_pages(result) == (2,)
 
 
 def test_pdf_does_not_trade_missing_pages_for_clean_text(monkeypatch, tmp_path: Path):

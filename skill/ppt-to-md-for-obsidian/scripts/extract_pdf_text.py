@@ -92,9 +92,11 @@ def replacement_warning(pages: tuple[int, ...]) -> str:
 
 def normalize_page(text: str) -> str:
     """Join UTF-16 pairs within this page only. Keep broken glyphs visible."""
-    if not re.search(r"[\ud800-\udfff]", text):
-        return text
-    return text.encode("utf-16-le", errors="surrogatepass").decode("utf-16-le", errors="replace")
+    if re.search(r"[\ud800-\udfff]", text):
+        text = text.encode("utf-16-le", errors="surrogatepass").decode("utf-16-le", errors="replace")
+    # Some math fonts decode brackets as NUL or other control codes. Keep
+    # layout whitespace, but mark suspect glyphs before splitlines or strip.
+    return re.sub(r"[\x00-\x08\x0b\x0e-\x1f\x7f]", "\ufffd", text)
 
 
 def replacement_pages(result: PdfBackendResult) -> tuple[int, ...]:
@@ -226,7 +228,10 @@ def choose_backend(source: bytes) -> PdfBackendResult:
         # Retrying a long page with damaged math must not discard other pages.
         if best and not low_text_coverage(best) and (
             result.page_count < best.page_count
-            or result.nonempty_page_count < best.nonempty_page_count
+            or any(
+                old.strip() and not new.strip()
+                for old, new in zip(best.pages, result.pages)
+            )
             or low_text_coverage(result)
         ):
             continue

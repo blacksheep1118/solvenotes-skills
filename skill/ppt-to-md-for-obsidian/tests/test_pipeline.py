@@ -287,13 +287,14 @@ def test_pipeline_marks_low_coverage_pdf_in_manifest(monkeypatch, tmp_path: Path
     assert "Coverage: low text coverage; do not claim complete source coverage without OCR/manual inspection." in manifest
 
 
-def test_pipeline_reports_damaged_pdf_pages_even_when_text_is_dense(monkeypatch, tmp_path: Path):
+@pytest.mark.parametrize("damaged", ["\ud835", "\x00", "\x10"])
+def test_pipeline_reports_damaged_pdf_pages_even_when_text_is_dense(monkeypatch, tmp_path: Path, damaged):
     from scripts import extract_pdf_text
 
     source = tmp_path / "formula.pdf"
     source.write_bytes(b"%PDF-1.4\n")
     text = "A dense page above the minimum coverage threshold."
-    monkeypatch.setattr(extract_pdf_text, "extract_with_pypdf", lambda _: [text, text + "\ud835"])
+    monkeypatch.setattr(extract_pdf_text, "extract_with_pypdf", lambda _: [text, text + damaged])
     monkeypatch.setattr(extract_pdf_text, "extract_with_pdfplumber", lambda _: [])
     monkeypatch.setattr(extract_pdf_text, "extract_with_pdftotext", lambda _: [])
     config = PipelineConfig(source=source, output_dir=tmp_path / "out")
@@ -301,7 +302,9 @@ def test_pipeline_reports_damaged_pdf_pages_even_when_text_is_dense(monkeypatch,
     assert item.partial and not item.low_coverage
     warning = "replacement characters on PDF pages 2"
     for artifact in (item.raw, item.cleaned, config.output_dir / "pipeline_manifest.md"):
-        assert warning in artifact.read_text(encoding="utf-8")
+        content = artifact.read_text(encoding="utf-8")
+        assert warning in content
+        assert damaged not in content
 
 
 def test_pipeline_disambiguates_same_named_sources(monkeypatch, tmp_path: Path):

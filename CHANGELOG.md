@@ -4,6 +4,7 @@ All notable changes to this repository are documented here.
 
 ## Unreleased
 
+- Flagged invisible control codes in extracted PDF formulas and kept previously readable page positions during dense-text fallback.
 - Recovered paired UTF-16 surrogates in PDF text and added backend retries and page-specific warnings for damaged characters in the extracted text and pipeline manifest.
 - Renamed the GitHub repository to `solvenotes-skills`, updated the install links and CI badge, and accepted either GitHub origin for Notes lock updates.
 - Added explicit Codex, Claude Code, DeepSeek Harness, CodeBuddy/WorkBuddy Code CLI, WorkBuddy desktop, and generic installation targets, with identical install/update arguments, project scopes, documented environment overrides, and retained legacy Codex defaults.
