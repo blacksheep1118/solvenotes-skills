@@ -35,7 +35,7 @@ Preserve an existing collection's conventions. For a new collection without a re
 For the bundled algorithm-job layout, resolve `SKILL_ROOT` to this skill directory and run the read-only checker after the collection's own quick gate:
 
 ```text
-python /absolute/skill/scripts/check_algorithm_job_vault.py /absolute/notes --json
+python "$SKILL_ROOT/scripts/check_algorithm_job_vault.py" /absolute/notes --json
 ```
 
 The checker reads one canonical taxonomy from
