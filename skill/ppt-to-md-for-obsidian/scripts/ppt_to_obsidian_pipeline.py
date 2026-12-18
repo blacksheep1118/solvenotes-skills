@@ -400,10 +400,13 @@ def extract_source(path: Path, config: PipelineConfig, converted_dir: Path) -> E
         ]
         if pdf_result.low_coverage:
             notes.append(LOW_COVERAGE_WARNING)
+        if pdf_result.text_warning:
+            notes.append(pdf_result.text_warning)
         return ExtractionResult(
             actual_source=actual,
             text=pdf_result.markdown,
             backend=f"pdf:{pdf_result.backend}",
+            partial=bool(pdf_result.replacement_pages),
             notes=notes,
             low_coverage=pdf_result.low_coverage,
             empty_pages=pdf_result.empty_pages,

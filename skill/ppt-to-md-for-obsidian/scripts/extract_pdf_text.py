@@ -11,6 +11,7 @@ import argparse
 from dataclasses import dataclass
 from io import BytesIO
 from pathlib import Path
+import re
 import sys
 import tempfile
 
@@ -75,6 +76,29 @@ class PdfExtractionResult:
     empty_pages: int
     char_count: int
     page_count: int
+    replacement_pages: tuple[int, ...] = ()
+
+    @property
+    def text_warning(self) -> str:
+        return replacement_warning(self.replacement_pages)
+
+
+def replacement_warning(pages: tuple[int, ...]) -> str:
+    if not pages:
+        return ""
+    numbers = ", ".join(map(str, pages))
+    return f"Warning: replacement characters on PDF pages {numbers}. Check the rendered pages before using the text."
+
+
+def normalize_page(text: str) -> str:
+    """Join UTF-16 pairs within this page only. Keep broken glyphs visible."""
+    if not re.search(r"[\ud800-\udfff]", text):
+        return text
+    return text.encode("utf-16-le", errors="surrogatepass").decode("utf-16-le", errors="replace")
+
+
+def replacement_pages(result: PdfBackendResult) -> tuple[int, ...]:
+    return tuple(i for i, page in enumerate(result.pages, 1) if "\ufffd" in page)
 
 
 def extract_with_pypdf(source: bytes) -> list[str]:
@@ -192,14 +216,23 @@ def choose_backend(source: bytes) -> PdfBackendResult:
         try:
             pages = extractor(source)
             validate_extracted_pages(name, pages)
-            result = PdfBackendResult(name=name, pages=pages)
+            result = PdfBackendResult(name=name, pages=[normalize_page(page) for page in pages])
         except Exception as exc:
             result = PdfBackendResult(name=name, pages=[], error=str(exc))
         attempted.append(result)
 
-        if result.pages and (best is None or backend_sort_key(result) > backend_sort_key(best)):
+        if not result.pages:
+            continue
+        # Retrying a long page with damaged math must not discard other pages.
+        if best and not low_text_coverage(best) and (
+            result.page_count < best.page_count
+            or result.nonempty_page_count < best.nonempty_page_count
+            or low_text_coverage(result)
+        ):
+            continue
+        if best is None or backend_sort_key(result) > backend_sort_key(best):
             best = result
-        if result.pages and not low_text_coverage(result):
+        if not low_text_coverage(result) and not replacement_pages(result):
             return result
 
     if best is not None:
@@ -216,6 +249,9 @@ def render_markdown(path: Path, result: PdfBackendResult, *, low_coverage: bool)
     out = [f"# Extracted PDF Text: {path.name}", ""]
     if low_coverage:
         out.extend([LOW_COVERAGE_WARNING, ""])
+    warning = replacement_warning(replacement_pages(result))
+    if warning:
+        out.extend([warning, ""])
     out.extend(
         [
             f"- Backend: `{result.name}`",
@@ -253,6 +289,7 @@ def extract_pdf_result(path: Path) -> PdfExtractionResult:
         empty_pages=result.empty_page_count,
         char_count=result.text_char_count,
         page_count=result.page_count,
+        replacement_pages=replacement_pages(result),
     )
 
 

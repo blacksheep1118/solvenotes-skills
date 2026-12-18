@@ -287,6 +287,23 @@ def test_pipeline_marks_low_coverage_pdf_in_manifest(monkeypatch, tmp_path: Path
     assert "Coverage: low text coverage; do not claim complete source coverage without OCR/manual inspection." in manifest
 
 
+def test_pipeline_reports_damaged_pdf_pages_even_when_text_is_dense(monkeypatch, tmp_path: Path):
+    from scripts import extract_pdf_text
+
+    source = tmp_path / "formula.pdf"
+    source.write_bytes(b"%PDF-1.4\n")
+    text = "A dense page above the minimum coverage threshold."
+    monkeypatch.setattr(extract_pdf_text, "extract_with_pypdf", lambda _: [text, text + "\ud835"])
+    monkeypatch.setattr(extract_pdf_text, "extract_with_pdfplumber", lambda _: [])
+    monkeypatch.setattr(extract_pdf_text, "extract_with_pdftotext", lambda _: [])
+    config = PipelineConfig(source=source, output_dir=tmp_path / "out")
+    item, = run(config)
+    assert item.partial and not item.low_coverage
+    warning = "replacement characters on PDF pages 2"
+    for artifact in (item.raw, item.cleaned, config.output_dir / "pipeline_manifest.md"):
+        assert warning in artifact.read_text(encoding="utf-8")
+
+
 def test_pipeline_disambiguates_same_named_sources(monkeypatch, tmp_path: Path):
     first = tmp_path / "a" / "lecture.pdf"
     second = tmp_path / "b" / "lecture.pdf"

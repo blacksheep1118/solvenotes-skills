@@ -127,6 +127,41 @@ def test_extract_pdf_warns_when_all_backends_are_low_coverage(monkeypatch, tmp_p
     assert "- Low coverage: true" in result.markdown
 
 
+def test_pdf_repairs_paired_surrogates_within_one_page(monkeypatch):
+    text = "The mathematical symbol should be preserved: "
+    monkeypatch.setattr(extract_pdf_text, "extract_with_pypdf", lambda _: [text + "\ud835\udc00"])
+    result = extract_pdf_text.choose_backend(b"pdf")
+    assert result.name == "pypdf"
+    assert result.pages == [text + "\U0001d400"]
+
+
+@pytest.mark.parametrize("damaged", ["\ud835", "\udc00", "\ufffd"])
+def test_pdf_prefers_clean_fallback_for_damaged_text(monkeypatch, damaged):
+    text = "This page has long but partially corrupted text "
+    monkeypatch.setattr(extract_pdf_text, "extract_with_pypdf", lambda _: [text + damaged])
+    monkeypatch.setattr(extract_pdf_text, "extract_with_pdfplumber", lambda _: [text + "x"])
+    result = extract_pdf_text.choose_backend(b"pdf")
+    assert result.name == "pdfplumber"
+    assert result.pages == [text + "x"]
+
+
+def test_pdf_does_not_trade_missing_pages_for_clean_text(monkeypatch, tmp_path: Path):
+    path = tmp_path / "formula.pdf"
+    path.write_bytes(b"%PDF-1.4\n")
+    text = "Enough text to pass the per-page length check."
+    pages = [text, text + "\ud835", "\udc00" + text]
+    monkeypatch.setattr(extract_pdf_text, "extract_with_pypdf", lambda _: pages)
+    monkeypatch.setattr(extract_pdf_text, "extract_with_pdfplumber", lambda _: [text * 4])
+    monkeypatch.setattr(extract_pdf_text, "extract_with_pdftotext", lambda _: [text * 4, "", text])
+    result = extract_pdf_result(path)
+    assert result.backend == "pypdf"
+    assert result.page_count == 3
+    assert result.low_coverage is False
+    assert result.replacement_pages == (2, 3)
+    assert "replacement characters on PDF pages 2, 3" in result.markdown
+    assert result.markdown.encode("utf-8").decode().count("\ufffd") == 2
+
+
 def test_low_coverage_accounts_for_page_distribution_not_only_total_characters():
     result = extract_pdf_text.PdfBackendResult(
         name="test",
