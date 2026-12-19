@@ -25,6 +25,7 @@ Read before a semantic correction, content migration, or claim-level audit. Refe
   language warning is a review candidate until its surrounding claim is read.
 - Formal guarantees, theorem statements, negated claims, questions, and
   quoted source language must not be weakened merely to satisfy a heuristic.
+- When a correction or update changes a learner's answer, keep both accounts together. Give the slide or original source location and a faithful short paraphrase. Cite the independent evidence with its date or version. Explain whether the difference comes from assumptions, units, a later development or an error. Identify which answer follows under each applicable condition. For a typo, show the decisive check and label the corrected result. If the reason is unknown, keep it unresolved. Carry the distinction into reviews and worked answers.
 - Before declaring numerical results conflicting, align model/configuration,
   dataset and split, metric/protocol, and version/time; matching names alone do
   not establish that they describe the same object. When transferring a result

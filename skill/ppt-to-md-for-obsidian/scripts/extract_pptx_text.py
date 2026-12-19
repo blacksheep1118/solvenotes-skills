@@ -12,6 +12,7 @@ import argparse
 from dataclasses import dataclass
 from io import BytesIO
 from pathlib import Path
+import posixpath
 import re
 import sys
 from zipfile import BadZipFile, ZipFile
@@ -23,6 +24,7 @@ except ImportError:
     from safe_io import InputTooLargeError, ensure_safe_input_file, read_bytes_no_follow, safe_write_text
 
 
+REL_NS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
 NS = {
     "a": "http://schemas.openxmlformats.org/drawingml/2006/main",
     "p": "http://schemas.openxmlformats.org/presentationml/2006/main",
@@ -62,6 +64,23 @@ class PptxExtractionResult:
     slide_count: int
     blank_slides: int
     media_objects: int
+    metafile_slides: tuple[int, ...] = ()
+
+
+def metafile_warning(slides: tuple[int, ...]) -> str:
+    numbers = ", ".join(str(n) for n in slides)
+    return (
+        f"EMF/WMF on slides {numbers}. Compare the original graphics with the rendering. "
+        "A conversion may omit a graph while retaining its caption."
+    )
+
+
+def _has_metafile(root, images: dict[str, str]) -> bool:
+    """Inspect local image references, including those inside grouped shapes."""
+    return any(
+        images.get(blip.get(f"{{{REL_NS}}}embed"), "").lower().endswith((".emf", ".wmf"))
+        for blip in root.iter(f"{{{NS['a']}}}blip")
+    )
 
 
 def _stable_pptx_bytes(path: Path) -> tuple[Path, bytes]:
@@ -157,6 +176,7 @@ def extraction_header(
     slide_count: int,
     blank_slides: int,
     media_objects: int,
+    metafile_slides: tuple[int, ...] = (),
 ) -> list[str]:
     lines = [
         f"# Extracted PPTX Text: {path.name}",
@@ -183,6 +203,8 @@ def extraction_header(
                 "",
             ]
         )
+    if metafile_slides:
+        lines.extend([metafile_warning(metafile_slides), ""])
     return lines
 
 
@@ -280,13 +302,41 @@ def xml_shape_text(shape: ET.Element) -> str:
     return "\n".join(paragraphs)
 
 
+def _internal_targets(archive: ZipFile, part: str, kind: str) -> dict[str, str]:
+    folder, filename = posixpath.split(part)
+    try:
+        rels = ET.fromstring(archive.read(f"{folder}/_rels/{filename}.rels"))
+    except (ET.ParseError, UnicodeError, LookupError):
+        # Optional metadata should not suppress readable slides in the partial backend.
+        return {}
+    return {
+        rel.get("Id"): rel.get("Target")
+        for rel in rels
+        if rel.get("Type") == f"{REL_NS}/{kind}"
+        and rel.get("TargetMode", "Internal") == "Internal"
+        and rel.get("Id") and rel.get("Target")
+    }
+
+
 def sorted_slide_xml_names(archive: ZipFile) -> list[str]:
     matches = []
     for name in archive.namelist():
         match = SLIDE_XML_RE.fullmatch(name)
         if match:
             matches.append((int(match.group(1)), name))
-    return [name for _, name in sorted(matches)]
+    names = [name for _, name in sorted(matches)]
+    part = "ppt/presentation.xml"
+    slides = _internal_targets(archive, part, "slide")
+    if slides:
+        presentation = ET.fromstring(archive.read(part))
+        ordered = []
+        for item in presentation.findall("p:sldIdLst/p:sldId", NS):
+            target = slides.get(item.get(f"{{{REL_NS}}}id"), "")
+            ordered.append(posixpath.normpath(posixpath.join("/ppt", target)).lstrip("/"))
+        # Reordering slides need not rename the XML parts. Never drop an unlisted part.
+        if len(ordered) == len(names) and set(ordered) == set(names):
+            return ordered
+    return names
 
 
 def _extract_pptx_with_zip_payload(
@@ -298,8 +348,11 @@ def _extract_pptx_with_zip_payload(
         rendered_slides: list[str] = []
         blank_slides = 0
         media_objects = 0
+        metafile_slides: list[int] = []
         for idx, slide_name in enumerate(slide_names, start=1):
             root = ET.fromstring(archive.read(slide_name))
+            if _has_metafile(root, _internal_targets(archive, slide_name, "image")):
+                metafile_slides.append(idx)
             records = []
             seen = set()
             for shape in root.findall(".//p:sp", NS) + root.findall(".//p:graphicFrame", NS):
@@ -342,6 +395,7 @@ def _extract_pptx_with_zip_payload(
         slide_count=len(slide_names),
         blank_slides=blank_slides,
         media_objects=media_objects,
+        metafile_slides=tuple(metafile_slides),
     )
     out.extend(rendered_slides)
     return PptxExtractionResult(
@@ -351,6 +405,7 @@ def _extract_pptx_with_zip_payload(
         slide_count=len(slide_names),
         blank_slides=blank_slides,
         media_objects=media_objects,
+        metafile_slides=tuple(metafile_slides),
     )
 
 
@@ -403,8 +458,16 @@ def extract_pptx_result(
         rendered_slides: list[str] = []
         blank_slides = 0
         media_objects = 0
+        metafile_slides: list[int] = []
 
         for idx, slide in enumerate(prs.slides, start=1):
+            images = {
+                rel.rId: str(rel.target_part.partname)
+                for rel in slide.part.rels.values()
+                if not rel.is_external and rel.reltype == f"{REL_NS}/image"
+            }
+            if _has_metafile(slide.element, images):
+                metafile_slides.append(idx)
             records = []
             seen = set()
             for shape in slide.shapes:
@@ -454,6 +517,7 @@ def extract_pptx_result(
             slide_count=len(prs.slides),
             blank_slides=blank_slides,
             media_objects=media_objects,
+            metafile_slides=tuple(metafile_slides),
         )
         out.extend(rendered_slides)
         return PptxExtractionResult(
@@ -463,6 +527,7 @@ def extract_pptx_result(
             slide_count=len(prs.slides),
             blank_slides=blank_slides,
             media_objects=media_objects,
+            metafile_slides=tuple(metafile_slides),
         )
     except Exception as exc:
         raise PptxExtractionError(original_path, "PPTX package could not be parsed") from exc

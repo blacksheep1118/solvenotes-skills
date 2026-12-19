@@ -390,3 +390,126 @@ def test_unknown_type_does_not_hide_chart_parsing_errors(operation) -> None:
             list(extractor.iter_shape_records(BrokenChart()))
         else:
             extractor.shape_media_count(BrokenChart())
+
+
+def make_metafile_deck(path: Path, extension: str) -> None:
+    """Use synthetic part names. No native metafile renderer is required."""
+    from io import BytesIO
+    from xml.etree import ElementTree as ET
+
+    from PIL import Image
+    from pptx import Presentation
+    from pptx.util import Inches
+
+    deck = Presentation()
+    for title in ("Chart and caption", "Only text"):
+        slide = deck.slides.add_slide(deck.slide_layouts[6])
+        slide.shapes.add_textbox(0, 0, Inches(3), Inches(1)).text = title
+    group = deck.slides[0].shapes.add_group_shape()
+    picture = BytesIO()
+    Image.new("RGB", (2, 2), "white").save(picture, format="PNG")
+    for x in (1, 3):
+        group.shapes.add_picture(BytesIO(picture.getvalue()), Inches(x), Inches(2))
+    payload = BytesIO()
+    deck.save(payload)
+    with ZipFile(payload) as source, ZipFile(path, "w") as dest:
+        for name in source.namelist():
+            data = source.read(name)
+            if name == "ppt/presentation.xml":
+                root = ET.fromstring(data)
+                ids = root.find("{*}sldIdLst")
+                ids[:] = list(ids)[::-1]
+                data = ET.tostring(root)
+            elif name == "ppt/slides/_rels/slide1.xml.rels":
+                data = data.replace(b"image1.png", b"image1." + extension.encode())
+            elif name == "[Content_Types].xml":
+                data = data.replace(b'"png"', f'"{extension}"'.encode())
+                data = data.replace(b'"image/png"', f'"image/x-{extension.lower()}"'.encode())
+            elif name == "ppt/media/image1.png":
+                name = f"ppt/media/image1.{extension}"
+                data = b"synthetic image relationship"
+            dest.writestr(name, data)
+
+
+@pytest.mark.parametrize("extension", ["EMF", "wmf"])
+@pytest.mark.parametrize("mode", ["python", "no-placeholders", "zip"])
+def test_embedded_metafile_uses_visible_slide_number(tmp_path: Path, mode, extension):
+    path = tmp_path / "reordered.pptx"
+    make_metafile_deck(path, extension)
+    result = (
+        extract_pptx_with_zip_result(path)
+        if mode == "zip"
+        else extract_pptx_result(path, include_media_placeholders=mode == "python")
+    )
+    assert result.slide_count == 2 and result.media_objects == 2
+    assert result.blank_slides == 0 and result.partial == (mode == "zip")
+    assert "## Slide 1: Only text" in result.markdown
+    assert "## Slide 2: Chart and caption" in result.markdown
+    assert result.metafile_slides == (2,)
+    assert "EMF/WMF on slides 2." in result.markdown
+    assert "EMF/WMF on slides 1" not in result.markdown
+
+
+def test_pipeline_flags_metafiles_in_manifest(tmp_path: Path):
+    from scripts.ppt_to_obsidian_pipeline import PipelineConfig, run
+
+    path = tmp_path / "caption.pptx"
+    make_metafile_deck(path, "emf")
+    out = tmp_path / "out"
+    run(PipelineConfig(source=path, output_dir=out))
+    manifest = (out / "pipeline_manifest.md").read_text(encoding="utf-8")
+    assert "EMF/WMF on slides 2." in manifest
+    assert "original" in manifest
+
+
+@pytest.mark.parametrize("reference", ["unused", "external", "raster", "malformed"])
+def test_zip_avoids_spurious_metafile_warnings(tmp_path: Path, reference):
+    path = tmp_path / "other.pptx"
+    write_required_package(path)
+    rel_type = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+    slide = (
+        '<p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" '
+        'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" '
+        f'xmlns:r="{rel_type}"><p:pic><a:blip r:embed="rId1"/></p:pic></p:sld>'
+    )
+    rel_id = "rId2" if reference == "unused" else "rId1"
+    target = "../media/chart.png" if reference == "raster" else "../media/chart.emf"
+    mode = ' TargetMode="External"' if reference == "external" else ""
+    rels = (
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+        f'<Relationship Id="{rel_id}" Type="{rel_type}/image" Target="{target}"{mode}/>'
+        "</Relationships>"
+    )
+    with ZipFile(path, "a") as archive:
+        archive.writestr("ppt/slides/slide3.xml", slide)
+        archive.writestr(
+            "ppt/slides/_rels/slide3.xml.rels", "<" if reference == "malformed" else rels
+        )
+    result = extract_pptx_with_zip_result(path)
+    assert result.metafile_slides == ()
+    assert "EMF/WMF" not in result.markdown
+    assert result.media_objects == 1 and "visual inspection" in result.markdown
+
+@pytest.mark.parametrize("missing", [True, False])
+def test_partial_slide_relationships_keep_every_part_once(tmp_path: Path, missing):
+    from io import BytesIO
+    from xml.etree import ElementTree as ET
+
+    path = tmp_path / "incomplete.pptx"
+    make_metafile_deck(path, "emf")
+    with ZipFile(BytesIO(path.read_bytes())) as source, ZipFile(path, "w") as dest:
+        for name in source.namelist():
+            data = source.read(name)
+            if name == "ppt/presentation.xml":
+                root = ET.fromstring(data)
+                ids = root.find("{*}sldIdLst")
+                ids.remove(ids[1])
+                if not missing:
+                    ids.append(ids[0])
+                data = ET.tostring(root)
+            dest.writestr(name, data)
+    result = extract_pptx_with_zip_result(path)
+    assert result.partial and result.slide_count == 2
+    assert "## Slide 1: Chart and caption" in result.markdown
+    assert "## Slide 2: Only text" in result.markdown
+    assert result.metafile_slides == (1,)

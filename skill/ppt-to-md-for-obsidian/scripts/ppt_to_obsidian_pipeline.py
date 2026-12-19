@@ -20,7 +20,7 @@ import unicodedata
 try:
     from .clean_latex_from_ppt import clean_text
     from .extract_legacy_ppt_text import LegacyPptTextResult, extract_legacy_ppt_text
-    from .extract_pptx_text import extract_pptx_result
+    from .extract_pptx_text import extract_pptx_result, metafile_warning
     from .extract_pdf_text import LOW_COVERAGE_WARNING, extract_pdf_result
     from .safe_io import (
         ensure_safe_directory as ensure_nonsymlink_directory,
@@ -31,7 +31,7 @@ try:
 except ImportError:
     from clean_latex_from_ppt import clean_text
     from extract_legacy_ppt_text import LegacyPptTextResult, extract_legacy_ppt_text
-    from extract_pptx_text import extract_pptx_result
+    from extract_pptx_text import extract_pptx_result, metafile_warning
     from extract_pdf_text import LOW_COVERAGE_WARNING, extract_pdf_result
     from safe_io import (
         ensure_safe_directory as ensure_nonsymlink_directory,
@@ -381,6 +381,8 @@ def extract_source(path: Path, config: PipelineConfig, converted_dir: Path) -> E
         notes = []
         if pptx_result.partial:
             notes.append("ZIP/XML fallback omits some presentation relationships and speaker-note/media semantics.")
+        if pptx_result.metafile_slides:
+            notes.append(metafile_warning(pptx_result.metafile_slides))
         if pptx_result.partial or pptx_result.blank_slides or pptx_result.media_objects:
             notes.append("Use OCR or manual slide inspection for blank-text slides and media before claiming complete coverage.")
         return ExtractionResult(

@@ -4,6 +4,9 @@ All notable changes to this repository are documented here.
 
 ## Unreleased
 
+- Updated the course and maintenance review guides to keep slide claims, later evidence and the reason an answer changes together.
+- Added slide numbers for embedded EMF and WMF images to PPTX extraction and pipeline review warnings. The XML fallback now follows a complete presentation order after slides are rearranged.
+
 - Checked direction ID and label pairs in the algorithm skill, key maps and tagged learning paths. Added regression tests for swapped labels, missing or repeated rows and unrelated notes.
 
 - Flagged invisible control codes in extracted PDF formulas and kept previously readable page positions during dense-text fallback.
