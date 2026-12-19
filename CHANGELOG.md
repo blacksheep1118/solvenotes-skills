@@ -4,6 +4,8 @@ All notable changes to this repository are documented here.
 
 ## Unreleased
 
+- Detect table rows detached by blank lines, skip fenced examples, and keep diagnostics on the original source lines. Added guidance on verifying examples under resource limits.
+
 - Updated the course and maintenance review guides to keep slide claims, later evidence and the reason an answer changes together.
 - Added slide numbers for embedded EMF and WMF images to PPTX extraction and pipeline review warnings. The XML fallback now follows a complete presentation order after slides are rearranged.
 
