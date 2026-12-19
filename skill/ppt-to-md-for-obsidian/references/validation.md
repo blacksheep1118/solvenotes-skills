@@ -239,6 +239,35 @@ resident/non-resident services statistics. Likewise, an excluded ordering method
 may still be a valid delivery method. Keep definition, national survey coverage,
 platform intermediation fees and the underlying transaction value distinct.
 
+### Checking a chart with layered labels
+
+1. Read the rendered page first. Record the physical page, panel, axis, scale
+   and legend. Check again after a slide change, even if the colors look
+   familiar. Color assignments can switch between panels.
+2. If the labels or numbers conflict, compare the relevant embedded chart
+   with the entire page. With Poppler available, `pdftoppm` renders the page
+   and `pdfimages` can extract individual images. Limit both to the page of
+   interest with `-f N -l N`, replacing `N` with its physical page number.
+   Write outputs in task scratch space. Text, shapes, patterns and cropping
+   can change which parts of a chart the reader sees. An image inventory
+   alone cannot establish what is visible. If only one view is available,
+   identify it and state which comparison remains open.
+3. Keep the displayed label as the slide's wording. Attribute a covered label
+   to the embedded figure only. For a log axis, convert both values back to
+   the original unit. For example, `log2(x) = 3` gives 8 while `ln(x) = 2`
+   gives about 7.39. Check the precision of both labels before concluding
+   they disagree. Never infer the data or an author's intent from an overlay.
+4. Test whether the numbers could describe the same observations. For
+   example, one absolute residual of at least 4 among 16 equally weighted
+   scalar errors forces a root mean squared error of at least
+   `sqrt(4**2 / 16) = 1`. A chart reading near 0.2 needs an explanation
+   such as a different scale or population. Record the mismatch without
+   choosing a cause unless the source establishes it. This bound uses only
+   the supplied values and does not require fitting a model.
+5. Mark chart readings as approximate. Distinguish a minimum visible in a
+   plot from a recommended parameter. State the data split and metric
+   behind a selection rule. Apply the same distinction in both review pages.
+
 ## Replacement Constructions
 
 Use this check specifically when a newly proposed grammar, language decomposition,

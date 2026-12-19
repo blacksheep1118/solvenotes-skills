@@ -4,6 +4,8 @@ All notable changes to this repository are documented here.
 
 ## Unreleased
 
+- Added a procedure for checking a PDF chart against its visible annotations, individual images and numerical bounds. It includes a worked example using fixed values without training a model.
+
 - Recognize assurance grades and standalone list entries in Chinese prose. A noun such as 质量保证 no longer hides a separate promise in the same sentence.
 
 - Distinguish parameter examples from unfinished study notes. A formatting example no longer suppresses a warning in the following sentence.
