@@ -4,6 +4,10 @@ All notable changes to this repository are documented here.
 
 ## Unreleased
 
+- The MAP terminology test now accepts explicitly quoted course wording alongside the standard expansion. It still checks for unqualified alternate definitions elsewhere in the note.
+
+- Added an optional review for ambiguous vertical bars in inline math in Markdown tables. The existing table checks keep their output and exit status.
+
 - Added a procedure for checking a PDF chart against its visible annotations, individual images and numerical bounds. It includes a worked example using fixed values without training a model.
 
 - Recognize assurance grades and standalone list entries in Chinese prose. A noun such as 质量保证 no longer hides a separate promise in the same sentence.

@@ -14,6 +14,7 @@ from notes_utils import (
     read_text,
     rel,
     remove_fenced_code,
+    remove_inline_code,
     split_table_row,
     strip_frontmatter,
     table_split_unescaped,
@@ -48,7 +49,18 @@ def separator(cells: list[str]) -> bool:
     return bool(cells) and all(re.fullmatch(r":?-+:?", value) for value in cells)
 
 
-def check_tables(text: str, name: str) -> tuple[int, list[str]]:
+def ambiguous_math_pipes(cell: str) -> bool:
+    """Look for paired escaped pipes within a single inline math span."""
+    if cell.count(r"\|") < 2 or "$" not in cell:
+        return False
+    prose = remove_inline_code(cell)
+    spans = re.finditer(r"(?<![\\$])\$(?![\s$])((?:\\.|[^$\\])+?)\$(?!\$)", prose)
+    return any(match[1].count(r"\|") >= 2 for match in spans)
+
+
+def check_tables(
+    text: str, name: str, *, math_reviews: list[str] | None = None
+) -> tuple[int, list[str]]:
     lines = table_lines(text)
     rows = [table_cells(line) for line in lines]
     count = 0
@@ -80,6 +92,10 @@ def check_tables(text: str, name: str) -> tuple[int, list[str]]:
                 issues.append(f"{where}: separator column count mismatch")
             else:
                 issues.append(f"{where}: table row has {len(cells)} columns, expected {active_cols}")
+        if math_reviews is not None and active_cols and any(ambiguous_math_pipes(cell) for cell in cells):
+            math_reviews.append(
+                rf"{where}: check escaped pipes in table math. For a norm, use \lVert and \rVert."
+            )
         previous_row = True
         gap = False
     return count, issues
@@ -88,16 +104,22 @@ def check_tables(text: str, name: str) -> tuple[int, list[str]]:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--json", action="store_true", help="emit machine-readable JSON")
+    parser.add_argument(
+        "--review-math", action="store_true", help="list possible norm rendering issues without failing the check"
+    )
     args = parser.parse_args()
+    reviews = [] if args.review_math else None
 
     issues: list[str] = []
     table_count = 0
     for path in markdown_files():
-        count, problems = check_tables(read_text(path), rel(path))
+        count, problems = check_tables(read_text(path), rel(path), math_reviews=reviews)
         table_count += count
         issues.extend(problems)
 
     payload = {"tables_checked": table_count, "table_issues": len(issues), "issues": issues[:100]}
+    if reviews is not None:
+        payload.update(math_review_count=len(reviews), math_reviews=reviews[:100])
     if args.json:
         print(json.dumps(payload, ensure_ascii=False, indent=2))
     else:
@@ -105,6 +127,10 @@ def main() -> int:
         print(f"table_issues {len(issues)}")
         for issue in issues[:100]:
             print(f"ISSUE {issue}")
+        if reviews is not None:
+            print(f"math_review_count {len(reviews)}")
+            for review in reviews[:100]:
+                print(f"REVIEW {review}")
     return 1 if issues else 0
 
 
