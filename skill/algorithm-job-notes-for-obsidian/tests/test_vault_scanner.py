@@ -491,3 +491,115 @@ def test_cli_handles_both_path_resolution_error_types(tmp_path, monkeypatch, cap
     assert captured.err.startswith("ERROR: ")
     assert str(root) in captured.err
     assert "Traceback" not in captured.err
+
+
+def direction_table():
+    return "\n".join([
+        "| 方向 ID | 本库方向 | 练习 |",
+        "|---|---|---|",
+        *(f"| `{item.id}` | **{item.label}** | [[练习\\|题目]] |" for item in CANONICAL_DIRECTIONS),
+    ]) + "\n"
+
+
+@pytest.mark.parametrize("location", ["map", "route"])
+@pytest.mark.parametrize(("problem", "signal"), [
+    ("swap", "label mismatch"),
+    ("extra", "unknown direction ID"),
+    ("repeat", "duplicate direction ID"),
+    ("missing", "missing direction ID"),
+])
+def test_direction_table_checks_pairs_even_with_labels_in_prose(tmp_path, location, problem, signal):
+    vault = make_vault(tmp_path)
+    rows = direction_table().splitlines()
+    if problem == "swap":
+        rows[2] = rows[2].replace("**CV**", "**搜索**")
+        rows[5] = rows[5].replace("**搜索**", "**CV**")
+    elif problem == "extra":
+        rows.append("| `extra` | 附加 | 例子 |")
+    elif problem == "repeat":
+        rows.append(rows[3])
+    else:
+        rows.pop(2)
+    table = "\n".join(rows) + "\n\n" + "、".join(DIRECTIONS)
+    if location == "map":
+        note = vault / "算法岗学习笔记" / KEY_FILES[1]
+        body = table.replace("方向 ID | 本库方向", "ID | 顶层方向")
+    else:
+        note = vault / "学习路径" / "plan.MD"
+        note.parent.mkdir()
+        body = "---\nnote_type: navigation\ntags: [topic/algorithm-job]\n---\n"
+        body += table.replace("方向 ID | 本库方向", "ID | 方向")
+    note.write_text(body, encoding="utf-8")
+    code, payload = run_scan(vault)
+    assert code == 1
+    assert any(signal in issue and note.name in issue for issue in payload["issues"])
+
+
+def test_direction_table_checks_each_table_separately(tmp_path):
+    vault = make_vault(tmp_path)
+    note = vault / "算法岗学习笔记" / KEY_FILES[0]
+    note.write_text(direction_table() + "\n" + direction_table().split("| `ai_infra`")[0], encoding="utf-8")
+    result = scanner.scan(vault)
+    assert any("missing direction ID 'ai_infra'" in issue for issue in result["issues"])
+
+
+def test_direction_table_scope_and_visible_text(tmp_path):
+    vault = make_vault(tmp_path)
+    note = vault / "学习路径" / "lesson.md"
+    note.parent.mkdir()
+    prefix = '---\nnote_type: "navigation"\ntags:\n  - "topic/algorithm-job"\n---\n'
+    good = direction_table().replace("**CV**", r"[[visual\|CV]]")
+    bad = direction_table().replace("`cv`", "`unknown`")
+    note.write_text(prefix + good + "\n```md\n" + bad + "```\n<!--\n" + bad + "-->\n", encoding="utf-8")
+    (note.parent / "other.md").write_text(bad, encoding="utf-8")
+    (note.parent / "exercise.md").write_text(prefix.replace("navigation", "course_note") + bad, encoding="utf-8")
+    (note.parent / "another.md").write_text(prefix.replace("algorithm-job", "other") + bad, encoding="utf-8")
+    code, payload = run_scan(vault)
+    assert code == 0, payload
+    assert payload["algorithm_files"] == len(KEY_FILES) + len(ENTRIES)
+    assert payload["direction_tables"] == 1
+
+
+@pytest.mark.parametrize("linked", ["directory", "file"])
+def test_direction_table_does_not_follow_links(tmp_path, linked):
+    vault = make_vault(tmp_path)
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "danger.md").write_bytes(b"\xff")
+    folder = vault / "学习路径"
+    try:
+        if linked == "directory":
+            folder.symlink_to(outside, target_is_directory=True)
+            path = folder
+        else:
+            folder.mkdir()
+            path = folder / "copy.md"
+            path.symlink_to(outside / "danger.md")
+    except OSError as exc:
+        pytest.skip(f"symlinks unavailable: {exc}")
+    result = scanner.scan(vault)
+    assert result["ok"]
+    assert {"path": path.relative_to(vault).as_posix(), "reason": f"symlink_{linked}"} in result["excluded_paths"]
+
+
+def test_direction_table_preserves_line_numbers_and_skips_postings(tmp_path):
+    vault = make_vault(tmp_path)
+    path = vault / "算法岗学习笔记" / KEY_FILES[0]
+    postings = "| ID | 方向 |\n|---|---|\n| 1001 | CV |\n"
+    prefix = "<!--\n说明\n-->\n\n" + postings + "\n"
+    body = direction_table().replace("`cv`", "`new`")
+    path.write_text(prefix + body, encoding="utf-8")
+    result = scanner.scan(vault)
+    assert result["direction_tables"] == 1
+    assert f"算法岗学习笔记/{path.name}:11: unknown direction ID 'new'" in result["issues"]
+
+
+def test_direction_table_skill_validator_rejects_mislabelled_id(tmp_path, monkeypatch, capsys):
+    import validate_skill
+
+    sample = tmp_path / "SKILL.md"
+    text = validate_skill.SKILL.read_text(encoding="utf-8")
+    sample.write_text(text.replace("| `cv` | CV |", "| `cv` | 搜索 |"), encoding="utf-8")
+    monkeypatch.setattr(validate_skill, "SKILL", sample)
+    assert validate_skill.main() == 1
+    assert "ID and label pairs" in capsys.readouterr().err

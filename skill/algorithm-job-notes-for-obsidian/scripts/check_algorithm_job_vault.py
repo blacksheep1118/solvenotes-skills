@@ -15,6 +15,7 @@ from algorithm_job_taxonomy import (
     CANONICAL_IDS,
     CANONICAL_LABELS,
     COMBINED_ROUTE_PHRASES,
+    DIRECTIONS,
     FRONTMATTER_DIRECTION_KEYS,
     KEY_NAVIGATION_FILES,
     LEGACY_MATRIX_LABELS,
@@ -146,7 +147,7 @@ def _text_without_fenced_code(text: str) -> str:
             kept.append("")
             continue
         kept.append(line)
-    return HTML_COMMENT_RE.sub("", "\n".join(kept))
+    return HTML_COMMENT_RE.sub(lambda match: "\n" * match[0].count("\n"), "\n".join(kept))
 
 
 def _route_issues(relative: str, line: str) -> list[str]:
@@ -187,17 +188,69 @@ def _route_issues(relative: str, line: str) -> list[str]:
 def _table_cells(line: str) -> list[str] | None:
     if not line.lstrip().startswith("|"):
         return None
-    return [cell.strip() for cell in line.strip().strip("|").split("|")]
+    return [cell.strip() for cell in re.split(r"(?<!\\)\|", line.strip().strip("|"))]
 
 
 def _separator_row(cells: list[str]) -> bool:
     return bool(cells) and all(re.fullmatch(r":?-{3,}:?", cell) for cell in cells)
 
 
+def _index_field(cell: str) -> str:
+    """Read the visible ID or label, including a table-safe Obsidian alias."""
+    value = cell.strip(" `*")
+    if value.startswith("[[") and value.endswith("]]"):
+        value = value[2:-2].rsplit(r"\|", 1)[-1]
+    return value.strip(" `*")
+
+
+def direction_tables(text: str):
+    """Yield explicit ID/label indexes in navigation notes, one table at a time."""
+    rows = [_table_cells(line) for line in _text_without_fenced_code(text).splitlines()]
+    for start, cells in enumerate(rows[:-1]):
+        if not cells or len(cells) < 2:
+            continue
+        if _index_field(cells[0]).casefold().replace(" ", "") not in {"id", "方向id"}:
+            continue
+        if _index_field(cells[1]).casefold() not in {"方向", "本库方向", "顶层方向", "label"}:
+            continue
+        delimiter = rows[start + 1]
+        if not delimiter or not _separator_row(delimiter):
+            continue
+        entries = []
+        for index in range(start + 2, len(rows)):
+            row = rows[index]
+            if row is None:
+                break
+            entries.append((index + 1, _index_field(row[0]), _index_field(row[1]) if len(row) > 1 else ""))
+        # A generic ID column may instead list individual job postings.
+        if _index_field(cells[0]).casefold() == "id" and entries:
+            if not any(key in CANONICAL_IDS for _, key, _ in entries):
+                continue
+        yield start + 1, entries
+
+
+def direction_table_issues(relative: str, header: int, entries: list[tuple[int, str, str]]) -> list[str]:
+    expected = {item.id: item.label for item in DIRECTIONS}
+    seen: set[str] = set()
+    issues = []
+    for line, key, label in entries:
+        if key not in expected:
+            issues.append(f"{relative}:{line}: unknown direction ID {key!r}")
+            continue
+        if key in seen:
+            issues.append(f"{relative}:{line}: duplicate direction ID {key!r}")
+        seen.add(key)
+        if label != expected[key]:
+            issues.append(f"{relative}:{line}: label mismatch for {key!r}, expected {expected[key]!r}")
+    for key in sorted(CANONICAL_IDS - seen):
+        issues.append(f"{relative}:{header}: missing direction ID {key!r}")
+    return issues
+
+
 def _matrix_header_issues(relative: str, line: str) -> list[str]:
     if not line.lstrip().startswith("|") or ("知识点" not in line and "岗位方向" not in line):
         return []
-    cells = {cell.strip().strip("`*\"'") for cell in line.strip().strip("|").split("|")}
+    cells = {_index_field(cell).strip("\"'") for cell in _table_cells(line) or []}
     return [f"{relative}: matrix header contains extra top-level category {label!r}" for label in sorted(LEGACY_MATRIX_LABELS & cells)]
 
 
@@ -255,6 +308,24 @@ def _markdown_inventory(root: Path) -> tuple[list[Path], list[dict[str, str]]]:
     return sorted(files), excluded_paths
 
 
+def _learning_maps(root: Path, exclusions: list[dict[str, str]]):
+    """Only tagged algorithm navigation in the optional learning paths folder."""
+    folder = root / "学习路径"
+    if folder.is_symlink():
+        exclusions.append({"path": folder.name, "reason": "symlink_directory"})
+        return
+    if not folder.is_dir():
+        return
+    paths, skipped = _markdown_inventory(folder)
+    for item in skipped:
+        exclusions.append({"path": f"{folder.name}/{item['path']}", "reason": item["reason"]})
+    for path in paths:
+        text = path.read_text(encoding="utf-8")
+        fields = {(k, v) for k, v, _ in _frontmatter_values(_frontmatter(text))}
+        if {("note_type", "navigation"), ("tags", "topic/algorithm-job")} <= fields:
+            yield path, text
+
+
 def scan(root: Path) -> dict[str, object]:
     issues: list[str] = []
     algorithm_dir = root / ALGORITHM_DIR_NAME
@@ -263,6 +334,7 @@ def scan(root: Path) -> dict[str, object]:
             "ok": False,
             "root": str(root),
             "algorithm_files": 0,
+            "direction_tables": 0,
             "excluded_paths": [
                 {"path": ALGORITHM_DIR_NAME, "reason": "symlink_directory"}
             ],
@@ -274,6 +346,7 @@ def scan(root: Path) -> dict[str, object]:
             "ok": False,
             "root": str(root),
             "algorithm_files": 0,
+            "direction_tables": 0,
             "excluded_paths": [],
             "canonical_directions": sorted(CANONICAL_LABELS),
             "issues": [f"missing directory: {ALGORITHM_DIR_NAME}"],
@@ -284,7 +357,17 @@ def scan(root: Path) -> dict[str, object]:
     for filename in all_entry_files():
         if not _is_regular_file(algorithm_dir / filename):
             issues.append(f"missing canonical direction entry: {filename}")
-    markdown_paths, excluded_paths = _markdown_inventory(algorithm_dir)
+    markdown_paths, skipped = _markdown_inventory(algorithm_dir)
+    excluded_paths = [
+        {"path": f"{ALGORITHM_DIR_NAME}/{item['path']}", "reason": item["reason"]}
+        for item in skipped
+    ]
+    table_count = 0
+    for path, text in _learning_maps(root, excluded_paths):
+        relative = path.relative_to(root).as_posix()
+        for header, entries in direction_tables(text):
+            table_count += 1
+            issues.extend(direction_table_issues(relative, header, entries))
     for path in markdown_paths:
         if any(path.name.startswith(stem) for stem in OLD_ROUTE_FILE_STEMS):
             relative = path.relative_to(root).as_posix()
@@ -297,6 +380,9 @@ def scan(root: Path) -> dict[str, object]:
         text = path.read_text(encoding="utf-8")
         visible_text = _text_without_fenced_code(text)
         relative = f"{ALGORITHM_DIR_NAME}/{filename}"
+        for header, entries in direction_tables(text):
+            table_count += 1
+            issues.extend(direction_table_issues(relative, header, entries))
         issues.extend(
             f"{relative}: missing canonical direction {label!r}"
             for label in sorted(CANONICAL_LABELS)
@@ -363,13 +449,8 @@ def scan(root: Path) -> dict[str, object]:
         "ok": not issues,
         "root": str(root),
         "algorithm_files": len(markdown_paths),
-        "excluded_paths": [
-            {
-                "path": f"{ALGORITHM_DIR_NAME}/{item['path']}",
-                "reason": item["reason"],
-            }
-            for item in excluded_paths
-        ],
+        "excluded_paths": excluded_paths,
+        "direction_tables": table_count,
         "canonical_directions": sorted(CANONICAL_LABELS),
         "issues": issues,
     }
@@ -394,6 +475,7 @@ def main() -> int:
         for excluded in excluded_paths:
             print(f"EXCLUDED {excluded['reason']}: {excluded['path']}")
         print(f"algorithm_job_directions {len(CANONICAL_LABELS)}")
+        print(f"algorithm_job_direction_tables {payload.get('direction_tables', 0)}")
         print(f"algorithm_job_issues {len(payload['issues'])}")
         for issue in payload["issues"]:
             print(f"ISSUE {issue}")

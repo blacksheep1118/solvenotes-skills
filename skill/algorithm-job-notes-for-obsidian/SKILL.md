@@ -45,6 +45,16 @@ direction entries and the DSA/C++/training/ML handoff. It deliberately does
 not reject a normal body sentence that mentions RL, GNN, RAG, multimodal
 models or time-series. It never edits the vault.
 
+For navigation with an explicit direction index, verify each ID against its
+displayed label. Check the `direction_tables` count in JSON. The scanner also
+recognizes navigation tagged `topic/algorithm-job` under `学习路径`. Review each
+destination separately to confirm the link teaches the intended skill.
+
+When writing a preparation plan, distinguish attempts, independent passes,
+assisted solutions and repeat attempts. Give one small exercise with a
+checkable answer and a failing case. Connect the learner's work to the
+actual job wording and identify which parts are practice assumptions.
+
 ## Canonical direction set
 
 This is the only algorithm-job top-level direction set. Keep the IDs stable.

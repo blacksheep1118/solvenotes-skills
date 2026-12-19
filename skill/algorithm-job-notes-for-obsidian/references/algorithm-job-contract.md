@@ -3,6 +3,15 @@
 This reference keeps the stable contract close to the skill without repeating
 the vault's project-specific instructions.
 
+## Contents
+
+- [Canonical IDs](#canonical-ids)
+- [Migration decisions](#migration-decisions)
+- [Required migration evidence](#required-migration-evidence)
+- [Quality gates](#quality-gates)
+- [Direction indexes](#direction-indexes)
+- [Cleanup acceptance](#cleanup-acceptance)
+
 ## Canonical IDs
 
 ```text
@@ -77,6 +86,7 @@ and foundation entries remain required directly under `算法岗学习笔记`.
 Its JSON and text output include the recursive Markdown count and each omitted
 symbolic-link path with its reason; directory exclusions are reported at the
 link boundary without walking the target.
+
 The scanner checks route-shaped navigation, frontmatter and obsolete route
 filenames. It must allow technical prose to mention a cross-topic while
 rejecting that same topic when it is configured as a top-level route.
@@ -84,6 +94,21 @@ rejecting that same topic when it is configured as a top-level route.
 Official JD entries require company, role, one canonical direction, stage,
 location, check date, URL, and uncertainty/status notes. Small samples must
 not be summarized as market percentages.
+
+## Direction indexes
+
+For each key map and each Markdown note under the optional `学习路径` folder
+with `note_type: navigation` and the exact tag `topic/algorithm-job`, the scanner
+checks explicit direction indexes. Use a pipe table starting with `ID` or
+`方向 ID`, then `方向`, `顶层方向`, `本库方向` or `label`. Each such table should
+pair all nine IDs with their canonical labels once. A label inside a code
+block, comment or another table cannot fill a missing row. Use a different
+header for a shortlist of individual jobs. A generic `ID` column only selects
+a direction table when empty or containing a known direction ID. The explicit
+`方向 ID` column always selects it. Keep `algorithm_files` scoped to
+the algorithm tree. The JSON field `direction_tables` counts indexes across
+both locations. Check the targets, learning sequence and exercise answers
+by reading the linked pages.
 
 ## Cleanup acceptance
 

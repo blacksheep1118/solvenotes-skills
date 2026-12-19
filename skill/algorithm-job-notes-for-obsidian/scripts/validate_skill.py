@@ -7,6 +7,7 @@ from pathlib import Path
 import sys
 
 from algorithm_job_taxonomy import CANONICAL_IDS
+from check_algorithm_job_vault import direction_table_issues, direction_tables
 from check_python_runtime_examples import exact_requirement_versions
 
 
@@ -27,16 +28,9 @@ def main() -> int:
     table = text.split("## Canonical direction set", 1)[1].split(
         "## Evidence And Assumption Gate", 1
     )[0]
-    ids = {
-        line.split("|", 2)[1].strip().strip("`")
-        for line in table.splitlines()
-        if line.startswith("| `")
-    }
-    if ids != CANONICAL_IDS:
-        print(f"ERROR: canonical IDs differ: {sorted(ids)}", file=sys.stderr)
-        return 1
-    if table.count("| `") != len(CANONICAL_IDS):
-        print("ERROR: canonical direction table is not a single nine-row table", file=sys.stderr)
+    indexes = list(direction_tables(table))
+    if len(indexes) != 1 or direction_table_issues("SKILL.md", *indexes[0]):
+        print("ERROR: canonical direction ID and label pairs differ", file=sys.stderr)
         return 1
     required_files = (
         ROOT / "scripts" / "export_notes.py",
@@ -78,7 +72,7 @@ def main() -> int:
     if set(runtime_pins) != expected_pins:
         print("ERROR: dependency-backed runtime pin set is incomplete", file=sys.stderr)
         return 1
-    print("algorithm_job_skill_validator ok directions=9")
+    print(f"algorithm_job_skill_validator ok directions={len(CANONICAL_IDS)}")
     return 0
 
 
