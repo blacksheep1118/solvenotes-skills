@@ -203,3 +203,40 @@ def test_scan_ignores_tilde_and_long_backtick_fences(monkeypatch, tmp_path) -> N
     monkeypatch.setattr(check_language_rigor, "infer_note_type", lambda path: "course_note")
 
     assert check_language_rigor.scan_notes() == []
+
+
+def test_assurance_names_and_list_items_are_local_nouns() -> None:
+    for text in (
+        "图例列出了评估保证级 EAL。",
+        "评价保证等级见附表。",
+        "标题依次为人员、保证、组织。",
+        "担保方式包括质押、保证等。",
+        "担保方式有抵押和保证等。",
+        "权限、保证、证据分开说明。",
+        "相关选项有质押或保证。",
+        "[[名词表|评估保证级]]见下图。",
+    ):
+        assert audit_line(text, 7, "example.md") == [], text
+
+
+def test_nouns_do_not_hide_a_second_claim_in_either_order() -> None:
+    for label in ("评估保证级", "质量保证", "质押、保证等", "服务、保证、组织"):
+        for text in (f"类别有{label}，工具保证所有任务成功。", f"工具保证所有任务成功，另有{label}。"):
+            issues = audit_line(text, 21, "example.md")
+            assert len(issues) == 1, text
+            assert issues[0].term == "保证" and issues[0].high_confidence, text
+            assert issues[0].line == 21 and issues[0].sentence == text, text
+
+
+def test_similar_words_still_expose_predicates() -> None:
+    for text in (
+        "评估保证所有任务成功。",
+        "实验验证、保证所有请求成功。",
+        "支持抵押和保证所有申请通过。",
+        "软件保证等级永远不变。",
+        "负责分流、保证等待时间为零。",
+    ):
+        issues = audit_line(text, 1, "example.md")
+        assert len(issues) == 1 and issues[0].term == "保证", text
+        if "所有" in text:
+            assert issues[0].high_confidence

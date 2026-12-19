@@ -146,6 +146,12 @@ FORMAL_CATEGORY_CONTEXT = re.compile(
 FORMAL_NOUN = re.compile(
     r"(?:质量|安全|一致性|可靠性|可用性|性能|责任|服务水平|风险|形式化|协议|保证程度|保证级别|最优性)保证"
 )
+# Match only the noun occurrence. A nearby verb may still make a claim.
+GUARANTEE_NOUN = re.compile(
+    rf"{FORMAL_NOUN.pattern}"
+    r"|(?:评估|评价)保证(?:等级|级)"
+    r"|(?:、|(?:抵押|质押|留置|定金)[和及或与])保证(?=、|等?(?:[，,。；;！？]|$))"
+)
 LABEL_OR_SCHEMA_CELL_RE = re.compile(
     r"(?:^|\|)\s*(?:保证|保证级别|面试中常用的保证|"
     r"类型/?算法|容易说错的边界|字段|栏目|分类)\s*(?:\||$)"
@@ -360,6 +366,10 @@ def audit_line(line: str, line_number: int, relative_file: str) -> list[Issue]:
     # Inline code is executable syntax/identifiers, not explanatory prose;
     # wikilink targets hidden behind aliases must not be counted as prose.
     prose = visible_wikilink_text(mask_inline_code(line))
+    # Preserve offsets and the original wording for diagnostic messages.
+    visible = prose
+    if "保证" in prose:
+        prose = GUARANTEE_NOUN.sub(lambda m: m.group().replace("保证", "  "), prose)
     issues: list[Issue] = []
     for match in re.finditer("|".join(map(re.escape, TARGETS)), prose):
         term = match.group(0)
@@ -383,8 +393,6 @@ def audit_line(line: str, line_number: int, relative_file: str) -> list[Issue]:
         # Imperative/prescriptive phrases state a requirement or procedure;
         # they do not claim that the requirement has already been satisfied.
         if term == "保证" and re.search(r"(?:先|应|需|必须|要|为|以|只|至少)\s*$", prefix):
-            continue
-        if term == "保证" and FORMAL_NOUN.search(sentence):
             continue
         if term == "必然" and DEFINITIONAL_CERTAINTY.search(sentence):
             continue
@@ -421,7 +429,7 @@ def audit_line(line: str, line_number: int, relative_file: str) -> list[Issue]:
                 relative_file,
                 line_number,
                 term,
-                sentence,
+                _sentence(visible, match.start(), match.end()),
                 _suggestion(term, category),
                 high_confidence,
                 "high" if high_confidence else "review",

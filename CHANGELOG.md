@@ -4,6 +4,8 @@ All notable changes to this repository are documented here.
 
 ## Unreleased
 
+- Recognize assurance grades and standalone list entries in Chinese prose. A noun such as 质量保证 no longer hides a separate promise in the same sentence.
+
 - Distinguish parameter examples from unfinished study notes. A formatting example no longer suppresses a warning in the following sentence.
 
 - Detect table rows detached by blank lines, skip fenced examples, and keep diagnostics on the original source lines. Added guidance on verifying examples under resource limits.

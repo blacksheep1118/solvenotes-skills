@@ -25,6 +25,7 @@ Read before a semantic correction, content migration, or claim-level audit. Refe
   generated inventories in `/notes`.
 - Do not use lexical keyword replacement to make prose appear natural. A
   language warning is a review candidate until its surrounding claim is read.
+- Check repeated terms separately. A technical name, a list entry and a promise can share a sentence. Preserve the source term and test the promise against its stated conditions. For access rules, identify each actor and operation, compare the result with and without an independent grant and check the final state after rollback. Use isolated synthetic data for these tests.
 - Formal guarantees, theorem statements, negated claims, questions, and
   quoted source language must not be weakened merely to satisfy a heuristic.
 - When a correction or update changes a learner's answer, keep both accounts together. Give the slide or original source location and a faithful short paraphrase. Cite the independent evidence with its date or version. Explain whether the difference comes from assumptions, units, a later development or an error. Identify which answer follows under each applicable condition. For a typo, show the decisive check and label the corrected result. If the reason is unknown, keep it unresolved. Carry the distinction into reviews and worked answers.
