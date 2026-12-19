@@ -39,6 +39,8 @@ Use this reference only when the target vault or repository clearly follows solv
 - Finish and validate one course directory before moving to the next.
 - If a course lacks source materials, report source fidelity/coverage as unavailable, but continue independent factual checks against suitable authoritative sources when available.
 - After rewriting chapter notes from sources, rebuild course overview and review pages from repaired chapter content.
+- For software examples, show the data layout and one concrete input. Compare the slide's shorthand with the documented signature, including default settings, return values and units. Check whether a second column holds a total or a remainder, and whether an interval output is an endpoint or a distance. Use the same fixed example for comparisons across tools.
+- When a strict check flags a technical term, read its sentence before editing. Keep meaningful terms such as parameter placeholders with a concrete example. Retain warnings about unfinished prose elsewhere on that line and respect custom patterns.
 - Before copying a numerical result across source versions, chapters, or review pages, verify that the problem statement, data, symbols, and source version match. A shared heading or topic name is not evidence that the result is the same.
 - When a chapter title, source boundary, or scope changes, update the course overview, short review page, detailed review page, and local navigation that repeats that title.
 - Preserve old wiki-link entry points with short bridge notes when a renamed note may still be referenced.

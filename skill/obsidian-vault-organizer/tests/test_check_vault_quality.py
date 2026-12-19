@@ -266,6 +266,28 @@ def test_solvenotes_profile_controls_project_specific_strict_residue(tmp_path: P
     [
         ("没有 `.format` 占位符时，给 `template.format(name=x)` 传参也不会插入姓名。", False),
         ("格式字符串中的占位符决定输出顺序。", False),
+        ("例子 `draw(data, option)`，其中选项是占位符，要换成具体值。", False),
+        ("`open_file(path)` 中的参数占位符对应文件路径。", False),
+        ("用 `?` 作为 SQL 参数的占位符。", False),
+        ("查询使用 `:city` 这样的参数占位符。", False),
+        ("`$1` 是参数占位符，绑定的值另传。", False),
+        ("`read(x)` 的参数占位符对应输入。结论段还留着占位符。", True),
+        ("`read(x)` 的参数占位符对应输入，图先占位。", True),
+        ("写好 `read(x)` 这段，结论是占位符。", True),
+        ("`read(x)` 说明已写。这里仍是占位符，要换成正文。", True),
+        ("`str.format` 使用占位符。结论仍是占位符。", True),
+        ("`str.format` 使用占位符；另一段只有占位符。", True),
+        ("`draw(x)` 的参数占位符对应输入，结论是占位符。", True),
+        ("`read(x)` 已说明，结论是占位符，要换成正式结论。", True),
+        ("`buffer.format(n)` 使用命名占位符。源码注释描述占位符的格式。", False),
+        ("函数注释中提到了占位符。", False),
+        ("注释说明占位符的含义，但文末还有占位符。", True),
+        ("注释中只写了占位符。", True),
+        ("参数占位符", True),
+        ("这是占位符，需换成正式结论。", True),
+        ("`read(x)` 的参数占位符对应输入，后面是套话。", True),
+        ("`lookup('？')` 的参数占位符对应输入。", False),
+        ("`lookup(x)` 的参数占位符对应输入！此处还有占位符。", True),
         ("此处占位", True),
         ("占位符", True),
         ("`str.format` 使用占位符。另一道题先占位。", True),
@@ -279,9 +301,13 @@ def test_format_fields_are_distinct_from_unfinished_notes(tmp_path: Path, senten
     assert ("strict_study_residue" in issue_kinds(issues)) is flagged
 
 
-def test_custom_pattern_can_still_flag_format_fields(tmp_path: Path):
+@pytest.mark.parametrize(
+    "sentence",
+    ["`str.format` 中的占位符对应哪些参数？", "`f(arg)` 使用参数占位符。"],
+)
+def test_custom_pattern_can_still_flag_format_fields(tmp_path: Path, sentence: str):
     vault = tmp_path / "vault"
-    write(vault / "note.md", "# Note\n\n`str.format` 中的占位符对应哪些参数？\n")
+    write(vault / "note.md", f"# Note\n\n{sentence}\n")
     patterns = tmp_path / "patterns.txt"
     write(patterns, "text:占位符\n")
     issues = find_vault_issues(vault, profile="solvenotes", pattern_files=[patterns])

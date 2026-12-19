@@ -4,6 +4,8 @@ All notable changes to this repository are documented here.
 
 ## Unreleased
 
+- Distinguish parameter examples from unfinished study notes. A formatting example no longer suppresses a warning in the following sentence.
+
 - Detect table rows detached by blank lines, skip fenced examples, and keep diagnostics on the original source lines. Added guidance on verifying examples under resource limits.
 
 - Updated the course and maintenance review guides to keep slide claims, later evidence and the reason an answer changes together.

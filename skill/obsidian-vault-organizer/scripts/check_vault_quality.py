@@ -22,6 +22,14 @@ except ImportError:
 
 TEMPLATE_RE = re.compile(r"(相关知识链接|TODO|FIXME|TBD|待补|待完善)")
 FORMAT_FIELD_CONTEXT_RE = re.compile(r"`[^`\n]*\.format\b[^`\n]*`|格式字符串|字符串格式化")
+FIELD_SENTENCE_RE = re.compile(r"[^。！？!?；;\n]+")
+PARAMETER_EXAMPLE_RE = re.compile(r"`(?:[.\w]+\([^`\n]*\)|\?|\$\d+|:\w+|%s)`")
+COMMENT_FIELD_RE = re.compile(r"(注释(?:中|里)?(?:描述|说明|提到|标注)(?:了|的)?)占位符")
+PARAMETER_TERM_RE = re.compile(
+    r"(?:(?<=参数)|(?<=参数的)|(?<=形参)|(?<=实参))占位符"
+    r"|占位符(?=[，,]\s*(?:要|需|应|须)?(?:换成|替换为|替换成)"
+    r"(?:实际|具体)?(?:参数|实参|值|选项|路径|文件名|变量名))"
+)
 SOLVENOTES_STUDY_RE = re.compile(
     r"(待补充|占位|空话|套话|泛泛|交作业式|神谕|需要注意的是|"
     r"P\(UO\)|L\(UO\)|软件工程：风险管理复习与 RMMM|"
@@ -372,6 +380,27 @@ def profile_patterns(profile: str, pattern_files: list[Path] | None = None) -> l
     return patterns
 
 
+def mask_field_terms(line: str, masked_line: str) -> str:
+    """Ignore technical uses of 占位符 while checking unfinished prose on the same line."""
+    if "占位符" not in masked_line:
+        return masked_line
+
+    def mask_sentence(match: re.Match[str]) -> str:
+        sentence = match.group()
+        if "占位符" not in sentence:
+            return sentence
+        # Code masking preserves offsets, even for punctuation inside inline code.
+        original = line[match.start():match.end()]
+        if FORMAT_FIELD_CONTEXT_RE.search(original):
+            return sentence.replace("占位符", "   ")
+        sentence = COMMENT_FIELD_RE.sub(r"\1   ", sentence)
+        if PARAMETER_EXAMPLE_RE.search(original):
+            return PARAMETER_TERM_RE.sub("   ", sentence)
+        return sentence
+
+    return FIELD_SENTENCE_RE.sub(mask_sentence, masked_line)
+
+
 def find_vault_issues(
     root: Path,
     allow_duplicate_stems: bool = False,
@@ -437,14 +466,8 @@ def find_vault_issues(
                 issues.append(relative_issue(root, path, "template_residue", f"line {line_number} contains leftover template text"))
             for residue_pattern in residue_patterns:
                 candidate = masked_line
-                # In a formatting example, 占位符 names a replacement field.
-                # Keep other markers on the line and all user-supplied patterns intact.
-                if (
-                    residue_pattern is SOLVENOTES_STUDY_RE
-                    and "占位符" in masked_line
-                    and FORMAT_FIELD_CONTEXT_RE.search(line)
-                ):
-                    candidate = masked_line.replace("占位符", "   ")
+                if residue_pattern is SOLVENOTES_STUDY_RE:
+                    candidate = mask_field_terms(line, masked_line)
                 if residue_pattern.search(candidate):
                     issues.append(relative_issue(root, path, "strict_study_residue", f"line {line_number} contains profile or custom study-note residue"))
                     break
