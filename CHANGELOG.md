@@ -4,6 +4,8 @@ All notable changes to this repository are documented here.
 
 ## Unreleased
 
+- Explain how to verify editable spreadsheet examples from the published formulas, including input boundaries, fill ranges, cached values and independent checks.
+
 - Document a temporary LibreOffice font fallback for missing characters, a worked comparison of element and byte offsets, and checks for links that open the wrong section of a paper.
 
 - Flag PDF pages with no extracted text or one heavily repeated line, even when the document has a high character count. Keep original page text and include the affected page numbers in the pipeline manifest.

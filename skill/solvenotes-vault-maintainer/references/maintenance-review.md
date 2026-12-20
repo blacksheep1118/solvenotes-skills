@@ -5,6 +5,7 @@ Read before a semantic correction, content migration, or claim-level audit. Refe
 ## Contents
 
 - [Ordered study review](#ordered-study-review)
+- [Spreadsheet examples](#spreadsheet-examples)
 - [Evidence And Assumption Gate](#evidence-and-assumption-gate)
 
 ## Ordered study review
@@ -17,6 +18,37 @@ Read before a semantic correction, content migration, or claim-level audit. Refe
 - For a list of candidates, run `check_markdown_tables.py --review-math` with the usual vault root. This optional pass flags paired escaped pipes within one inline math expression in a recognized table. It skips inline code. Inspect each flagged line against its source and preview. The pass does not change files or treat the candidates as structural errors.
 - Test independent study with the source and neighboring tabs closed. Can the reader explain the first unfamiliar term, reconstruct the decisive step, check the answer and tell when it changes? Repair the first gap in place. For technical procedures, trace a success and a plausible failure from input through the configured service to the observed output. Distinguish a proposal from execution, execution from task success, and saved state from external effects.
 - Compare baseline and final validation against the same version. Keep whole-vault structural findings, semantic review, original-source coverage and actual execution separate. On a partial handoff, give the completed range, gaps, denominator and next unread page in chat. Do not leave a progress page in the vault or infer semantic coverage from a scan.
+
+## Spreadsheet examples
+
+When a note teaches an editable calculation, start with the question and
+work one row by hand. State the units, legal inputs, rounding step and
+expected output. Give each block a starting cell and a separator. For
+recurrences, separate the initial row from the row to copy and name the
+last destination. Show which input stays fixed when a formula moves.
+
+1. Read the formulas in the final note. When recalculation is in scope,
+   rebuild the example in a fresh temporary workbook from those exact
+   blocks. Check the first, middle and last references after filling.
+   Use only reviewed, local arithmetic. Keep untrusted workbooks, macros,
+   external links and data connections out of the run.
+2. Change an input so the expected answer changes. Test a boundary and
+   its two neighbors. Distinguish zero, blank, text and invalid numbers.
+   Check the final summary as well as each row. An error message passed
+   into a later subtraction can cause a second failure.
+3. Compare with an independent calculation. If two items cost 0.6 units
+   each and each charge rounds to a whole unit, the total is 2. Rounding
+   the invoice once gives 1. Name the rule that selects the answer.
+   A total of 1 alone cannot validate probabilities. The pair −0.1 and
+   1.1 sums to 1, so check each term too.
+4. Record the software, version, inputs and observed values. Distinguish
+   a manual calculation, saved formula text, a cached value and a fresh
+   recalculation. [openpyxl](https://openpyxl.readthedocs.io/en/stable/simple_formulae.html)
+   writes formulas without evaluating them. Its
+   [data_only option](https://openpyxl.readthedocs.io/en/stable/tutorial.html)
+   can return a previous result or no value. Report which engine actually
+   recalculated the sheet and whether the copy and paste steps were tested
+   in the target app. If no engine ran, give the hand check and say so.
 
 ## Evidence And Assumption Gate
 
