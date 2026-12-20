@@ -7,6 +7,7 @@ Read for route migration, a learning-plan rewrite, or runnable example validatio
 - [Direction-Cleanup Workflow](#direction-cleanup-workflow)
 - [Learning Quality Contract](#learning-quality-contract)
 - [Reviewing numerical examples](#reviewing-numerical-examples)
+  - [Checking what the data can establish](#checking-what-the-data-can-establish)
 - [Validate before finishing](#validate-before-finishing)
 
 ## Direction-Cleanup Workflow
@@ -94,6 +95,46 @@ counterexamples and source code. Keep fitting, optimizer steps, centroid
 updates and similar operations out of tests, including toy runs. See the
 [static inventory](python-runtime-validation.md#inventory-before-execution)
 for reviewing a page that mixes arithmetic with model updates.
+
+### Checking what the data can establish
+
+For a worked example, ask the learner to predict the result before showing
+the arithmetic. Change one condition, keep the other inputs fixed and show
+which answer breaks. Choose a check that fits the claim.
+
+- **Separate input from supervision.** A wrong answer followed by a
+  correction can be part of the instruction. Label each span by role before
+  deciding which tokens count in the loss. Confirm the first and last
+  targets after shifting. Include a case where truncation removes every
+  target. A test of a detached reference should fail when the detachment
+  is removed. A reference that already has gradients disabled cannot
+  detect that error.
+- **Trace identities through retrieval.** Give two relevant items different
+  IDs but the same grade. With relevant items A and B, returning A twice
+  gives one distinct hit. Check IDs before counting. Compare the same
+  returned list with and without a missed high-grade item in the judgments.
+  For example, if the best known grade is 1 and the first result has
+  grade 1, NDCG@1 is 1. Adding a missed item of grade 2 to the judgments
+  changes NDCG@1 to 1/2 under linear gain. Name the evaluation unit and
+  say how missing judgments and ties are handled.
+- **Make the denominator visible.** In 200 impressions, suppose 40 led
+  to clicks and 8 of those led to orders. The click rate is 20%, the
+  conversion rate among clicks is 20%, and the joint rate is 4%. If 2
+  more impressions led to orders without a click, the purchase rate is
+  5% while the joint rate stays 4%. Use one binary outcome per impression
+  and the same observation window throughout.
+- **Reconstruct the decision.** List which items were eligible, retrieved,
+  shown and actually observed. An unshown item has no observed click
+  outcome for that decision. Name the event behind a sampling probability
+  or propensity. A policy that never presented an action in a context
+  cannot supply outcomes for that action there by reweighting. Distinguish
+  a paper's sampled candidate protocol from a chronological replay.
+  Using a later purchase to remove an earlier candidate changes the
+  information available at the decision.
+
+When the source, slides and code differ, keep each convention with its
+scope and locator. Explain which one the example uses and why. Report
+code inspection, fixed-input calculations and executed tests separately.
 
 ## Validate before finishing
 
