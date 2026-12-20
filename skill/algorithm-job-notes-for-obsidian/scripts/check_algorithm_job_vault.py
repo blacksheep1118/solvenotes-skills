@@ -188,7 +188,7 @@ def _route_issues(relative: str, line: str) -> list[str]:
 def _table_cells(line: str) -> list[str] | None:
     if not line.lstrip().startswith("|"):
         return None
-    return [cell.strip() for cell in re.split(r"(?<!\\)\|", line.strip().strip("|"))]
+    return [cell.strip() for cell in re.split(r"(?<!\\)\|", line.strip()[1:].removesuffix("|"))]
 
 
 def _separator_row(cells: list[str]) -> bool:
@@ -244,6 +244,52 @@ def direction_table_issues(relative: str, header: int, entries: list[tuple[int, 
             issues.append(f"{relative}:{line}: label mismatch for {key!r}, expected {expected[key]!r}")
     for key in sorted(CANONICAL_IDS - seen):
         issues.append(f"{relative}:{header}: missing direction ID {key!r}")
+    return issues
+
+
+def priority_matrix_issues(relative: str, visible_text: str) -> list[str]:
+    """Validate each wide learning matrix independently of labels in nearby prose."""
+    issues: list[str] = []
+    rows = [_table_cells(line) for line in visible_text.splitlines()]
+    for start, header in enumerate(rows):
+        if not header or [_index_field(c) for c in header[:2]] != ["知识点/产物", "优先级"]:
+            continue
+        labels = [_index_field(c) for c in header[2:]]
+        if not CANONICAL_LABELS.intersection(labels):
+            continue  # A plain list of tasks and priorities.
+        location = f"{relative}:{start + 1}"
+        seen: set[str] = set()
+        for label in labels:
+            if label not in CANONICAL_LABELS:
+                issues.append(f"{location}: unknown direction column {label!r}")
+            elif label in seen:
+                issues.append(f"{location}: duplicate direction column {label!r}")
+            seen.add(label)
+        for missing in sorted(CANONICAL_LABELS - seen):
+            issues.append(f"{location}: missing direction column {missing!r}")
+
+        divider = rows[start + 1] if start + 1 < len(rows) else None
+        if not divider or len(divider) != len(header) or not _separator_row(divider):
+            line = start + 2 if divider else start + 1
+            issues.append(f"{relative}:{line}: invalid matrix separator")
+            continue
+        if start + 2 >= len(rows) or rows[start + 2] is None:
+            issues.append(f"{location}: matrix has no topic rows")
+        for i in range(start + 2, len(rows)):
+            row = rows[i]
+            if row is None:
+                break
+            if len(row) != len(header):
+                issues.append(f"{relative}:{i + 1}: matrix row width {len(row)}, expected {len(header)}")
+                continue
+            if not _index_field(row[0]):
+                issues.append(f"{relative}:{i + 1}: empty topic in priority matrix")
+            for column, raw in enumerate(row[1:], start=1):
+                value = _index_field(raw)
+                if value in {"P0", "P1", "P2"} or (column > 1 and value == "—"):
+                    continue
+                name = _index_field(header[column])
+                issues.append(f"{relative}:{i + 1}: invalid priority in column {column + 1} ({name})")
     return issues
 
 
@@ -365,6 +411,7 @@ def scan(root: Path) -> dict[str, object]:
     table_count = 0
     for path, text in _learning_maps(root, excluded_paths):
         relative = path.relative_to(root).as_posix()
+        issues.extend(priority_matrix_issues(relative, _text_without_fenced_code(text)))
         for header, entries in direction_tables(text):
             table_count += 1
             issues.extend(direction_table_issues(relative, header, entries))
@@ -380,6 +427,7 @@ def scan(root: Path) -> dict[str, object]:
         text = path.read_text(encoding="utf-8")
         visible_text = _text_without_fenced_code(text)
         relative = f"{ALGORITHM_DIR_NAME}/{filename}"
+        issues.extend(priority_matrix_issues(relative, visible_text))
         for header, entries in direction_tables(text):
             table_count += 1
             issues.extend(direction_table_issues(relative, header, entries))

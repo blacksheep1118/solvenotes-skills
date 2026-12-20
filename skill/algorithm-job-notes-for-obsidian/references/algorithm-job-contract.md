@@ -110,6 +110,20 @@ the algorithm tree. The JSON field `direction_tables` counts indexes across
 both locations. Check the targets, learning sequence and exercise answers
 by reading the linked pages.
 
+For a coverage matrix, read the row across once and then follow one column
+down to a concrete task. The first priority describes the general topic.
+A direction can promote an extension to core work. For instance, an exercise
+in reading a latency distribution can be optional for image restoration and
+central to a serving project. State which measurement would demonstrate
+the skill. Keep personal study urgency and employer requirements separate.
+
+On those same maps a pipe table starting with `知识点/产物` and `优先级`
+and containing a direction column selects the matrix check. Include each
+canonical label once in any order. Keep a nonempty topic and a general
+priority of `P0`, `P1` or `P2`, followed by one priority per direction.
+Use `—` for an intentionally unassigned direction. These tables do not
+change the count of ID indexes. Review the choices and links by hand.
+
 ## Cleanup acceptance
 
 ```text

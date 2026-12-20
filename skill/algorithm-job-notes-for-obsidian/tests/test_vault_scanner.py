@@ -603,3 +603,89 @@ def test_direction_table_skill_validator_rejects_mislabelled_id(tmp_path, monkey
     monkeypatch.setattr(validate_skill, "SKILL", sample)
     assert validate_skill.main() == 1
     assert "ID and label pairs" in capsys.readouterr().err
+
+
+def priority_matrix(labels=DIRECTIONS):
+    def row(*cells):
+        return "| " + " | ".join(cells) + " |"
+
+    return "\n".join([
+        row("知识点/产物", "优先级", *labels),
+        row("---", "---", *[":---:" for _ in labels]),
+        row(r"[[topic\|练习]]", "P2", *["P1" if i == 0 else "—" for i in range(len(labels))]),
+        row("检查", "P0", *["P0" for _ in labels]),
+    ]) + "\n"
+
+
+@pytest.mark.parametrize(("fault", "signal", "offset"), [
+    ("missing", "missing direction column", 0),
+    ("repeated", "duplicate direction column", 0),
+    ("extra", "unknown direction column", 0),
+    ("divider", "matrix separator", 1),
+    ("empty", "no topic rows", 0),
+    ("short", "matrix row width", 2),
+    ("long", "matrix row width", 2),
+    ("blank", "empty topic", 2),
+    ("overall", "invalid priority", 2),
+    ("cell", "invalid priority", 3),
+    ("trailing", "invalid priority", 3),
+])
+def test_priority_matrix_rejects_ambiguous_cells(tmp_path, fault, signal, offset):
+    vault = make_vault(tmp_path)
+    note = vault / "算法岗学习笔记" / KEY_FILES[3]
+    prefix = note.read_text(encoding="utf-8") + "\n" + priority_matrix() + "\n"
+    labels = list(DIRECTIONS)
+    if fault == "missing":
+        labels.pop()
+    elif fault == "repeated":
+        labels[-1] = labels[0]
+    elif fault == "extra":
+        labels.append("Other")
+    lines = priority_matrix(labels).splitlines()
+    if fault == "divider":
+        lines[1] = lines[1].rsplit("|", 2)[0] + "|"
+    elif fault == "empty":
+        lines = lines[:2]
+    elif fault == "short":
+        lines[2] = lines[2].rsplit("|", 2)[0] + "|"
+    elif fault == "long":
+        lines[2] += " P2 |"
+    elif fault == "blank":
+        lines[2] = lines[2].replace(r"[[topic\|练习]]", "")
+    elif fault == "overall":
+        lines[2] = lines[2].replace("P2", "—", 1)
+    elif fault == "cell":
+        lines[3] = lines[3].replace("P0 | P0", "P0 | P3", 1)
+    elif fault == "trailing":
+        lines[3] = lines[3].removesuffix(" P0 |") + "|"
+    note.write_text(prefix + "\n".join(lines), encoding="utf-8")
+    report = scanner.scan(vault)
+    position = len(prefix.splitlines()) + 1 + offset
+    assert not report["ok"]
+    assert any(f"{note.name}:{position}:" in issue and signal in issue for issue in report["issues"])
+
+
+def test_priority_matrix_checks_visible_cells_and_keeps_index_count(tmp_path):
+    vault = make_vault(tmp_path)
+    note = vault / "算法岗学习笔记" / KEY_FILES[3]
+    good = priority_matrix(DIRECTIONS[::-1]).replace("CV", r"[[visual\|CV]]")
+    good = good.replace("P2", "`P2`").replace("P1", "**P1**")
+    bad = priority_matrix(DIRECTIONS[:-1])
+    other = "| 知识点/产物 | 优先级 | 备注 |\n|---|---|---|\n| 讨论 | 低 | 组内 |\n"
+    note.write_text(good + "\n~~~\n" + bad + "~~~\n\n<!--\n" + bad + "-->\n\n" + other, encoding="utf-8")
+    report = scanner.scan(vault)
+    assert report["ok"], report
+    assert report["direction_tables"] == 0
+
+
+def test_priority_matrix_checks_tagged_navigation_only_outside_tree(tmp_path):
+    vault = make_vault(tmp_path)
+    note = vault / "学习路径" / "plan.md"
+    note.parent.mkdir()
+    prefix = "---\nnote_type: navigation\ntags: [topic/algorithm-job]\n---\n"
+    body = priority_matrix(DIRECTIONS[:-1])
+    note.write_text(prefix + body, encoding="utf-8")
+    note.with_name("other.md").write_text(body, encoding="utf-8")
+    report = scanner.scan(vault)
+    assert len(report["issues"]) == 1
+    assert "plan.md:5: missing direction column" in report["issues"][0]
