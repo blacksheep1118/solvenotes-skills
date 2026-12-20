@@ -2,6 +2,7 @@
 
 ## Contents
 
+- [Reviewing examples in multiple languages](#reviewing-examples-in-multiple-languages)
 - [Inventory before execution](#inventory-before-execution)
 - [Trust boundary](#trust-boundary)
 - [Validated direct-dependency baseline](#validated-direct-dependency-baseline)
@@ -10,6 +11,44 @@ Use the execution mode only when the user asks to execute dependency-backed Pyth
 examples or to close a previously reported runtime gap. It is deliberately
 separate from root `pytest`, `scripts/validate_all.py`, and `vault-full` so the
 public Skill CI remains small, offline, and self-contained.
+
+## Reviewing examples in multiple languages
+
+For one final Markdown file, reconcile the saved examples with the checks
+you actually performed. Set `SKILL_ROOT` to the folder containing `SKILL.md`.
+Pass a path relative to the review root.
+
+```bash
+python3 "$SKILL_ROOT/scripts/check_python_runtime_examples.py" \
+  --root /absolute/path/to/notes --list-fences "course/mixed.md"
+```
+
+This read-only mode prints JSON with one entry per closed fence recognized
+by the line scanner, in source order and including duplicates.
+`line` and `end` are the one-based opening and closing lines.
+`language` is the lowercased first info word,
+empty for a bare fence and `other` for a nonstandard label.
+`body_sha256` hashes the UTF-8 body with line endings normalized to LF,
+including the newline before the closing line when the body is nonempty.
+It excludes both delimiters and leaves indentation intact.
+
+The scanner covers literal backtick and tilde fences with up to three
+leading spaces. It treats a longer outer fence containing shorter examples
+as one block. Review quoted blocks, lists and other Markdown containers
+by hand. Their indentation may cause missed or extra matches. An unclosed
+fence produces an error and a nonzero exit. Check
+the exit status, `errors` and the expected languages and counts. An empty
+inventory has no examples to verify. Keep file names and hashes private.
+
+For example, suppose a lesson contains two SQL queries and a Python fit.
+A temporary test built from the draft might cover only the first query.
+Compare the two final SQL bodies with the exact inputs you checked, in
+order and including repeats. If either changed, revisit that example.
+With training excluded, leave the fit unexecuted and check its stated
+arithmetic on fixed numbers. Record which blocks were inspected, which
+were executed and what each test asserted. This inventory does not parse
+SQL, check Python markers, probe dependencies or run any note code.
+Use `--list-marked` separately for the static Python checks.
 
 ## Inventory before execution
 

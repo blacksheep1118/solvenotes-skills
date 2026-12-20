@@ -1,4 +1,6 @@
 import argparse
+import hashlib
+import json
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -300,3 +302,74 @@ def test_inventory_rejects_execution_and_missing_directories(tmp_path: Path) -> 
     with pytest.raises(SystemExit) as missing:
         runtime_examples.main([*args[:-1], str(tmp_path / "missing")])
     assert conflict.value.code == missing.value.code == 2
+
+
+def test_list_fences_keeps_all_languages_without_loading_code(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def unexpected(*_args, **_kwargs):
+        pytest.fail("fence inventory must never inspect dependencies or run code")
+
+    for name in ("probe_requirement", "run_capture", "parse_runtime_markdown"):
+        monkeypatch.setattr(runtime_examples, name, unexpected)
+    sql = "SELECT 7;\n"
+    body = (
+        f"```SQL title=example\n{sql}```\n"
+        "<!-- runnable: python-e2e requires=python,java17 -->\n"
+        "```python\nraise RuntimeError('private body')\n```\n"
+        "  ~~~sql\nSELECT 7;\n  ~~~~\n"
+        "````markdown\n```python\npass\n```\n    ````\n````\n"
+        "```\n```"
+    )
+    folder = tmp_path / "course"
+    folder.mkdir()
+    note = folder / "mixed.MD"
+    args = ["--root", str(tmp_path), "--list-fences", "course/mixed.MD"]
+    for newline in ("\n", "\r\n", "\r"):
+        note.write_bytes(body.replace("\n", newline).encode("utf-8-sig"))
+        assert runtime_examples.main(args) == 0
+        output = capsys.readouterr().out
+        assert "private body" not in output and "SELECT 7" not in output
+        report = json.loads(output)
+        assert report["note"] == "course/mixed.MD"
+        assert report["executed"] == 0 and not report["errors"]
+        rows = report["fences"]
+        assert [(r["language"], r["line"], r["end"]) for r in rows] == [
+            ("sql", 1, 3), ("python", 5, 7), ("sql", 8, 10),
+            ("markdown", 11, 16), ("", 17, 18),
+        ]
+        digest = hashlib.sha256(sql.encode()).hexdigest()
+        assert rows[0]["body_sha256"] == rows[2]["body_sha256"] == digest
+    note.write_text(body.replace("SELECT 7", "SELECT 8", 1), encoding="utf-8")
+    assert runtime_examples.main(args) == 0
+    rows = json.loads(capsys.readouterr().out)["fences"]
+    assert rows[0]["body_sha256"] != rows[2]["body_sha256"]
+
+
+def test_list_fences_rejects_unclosed_fences_and_conflicting_modes(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    note = write_note(tmp_path, "```bad`info\n~~~~sql\n~~~\n")
+    args = ["--root", str(tmp_path), "--list-fences", note.name]
+    assert runtime_examples.main(args) == 1
+    report = json.loads(capsys.readouterr().out)
+    assert report["errors"] == ["unclosed fence on line 2"]
+    assert report["executed"] == 0 and not report["fences"]
+    for flag in ("--list-marked", "--reviewed-local-code", "--require-marked"):
+        with pytest.raises(SystemExit) as error:
+            runtime_examples.main([*args, flag])
+        assert error.value.code == 2
+
+
+def test_list_fences_requires_one_safe_relative_note(tmp_path: Path) -> None:
+    root = tmp_path / "notes"
+    root.mkdir()
+    outside = write_note(tmp_path, "```sql\nSELECT 2;\n```")
+    args = ["--root", str(root), "--list-fences"]
+    for path in (str(outside), "../example.md", "unknown.md", "example.py"):
+        assert runtime_examples.main([*args, path]) == 2
+    try:
+        (root / "linked.md").symlink_to(outside)
+    except OSError:
+        return  # Some Windows runners do not grant symlink privileges.
+    assert runtime_examples.main([*args, "linked.md"]) == 2

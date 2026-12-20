@@ -98,10 +98,12 @@ Before editing, separate facts, local conventions, and assumptions:
   dependencies stated, and has been run or compiled. Do not extract and run
   every unknown Markdown fence.
 - Read [Python validation](references/python-runtime-validation.md) before
-  checking `python-e2e` examples. Use `--list-marked` to locate them without
-  execution or dependency checks. Only run reviewed examples within the
-  requested scope. If training is excluded, keep fitting and parameter
-  updates out of every check. Ordinary Python fences remain syntax-only.
+  checking `python-e2e` examples. Use `--list-fences NOTE` for a read-only
+  inventory of the saved examples across languages. Use `--list-marked` for
+  static Python checks without probing installed packages. Run only reviewed
+  examples within the requested scope. If training is excluded, keep fitting
+  and parameter updates out of every check. Ordinary Python fences remain
+  syntax-only.
   Report missing dependencies as failures of the explicit runtime gate.
 - Keep technical mentions of RL, multimodal, GNN, advertising, medicine, or
   time-series when they are part of a course, paper, project, or application;

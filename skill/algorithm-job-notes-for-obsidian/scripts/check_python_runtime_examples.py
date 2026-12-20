@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
-"""Inspect explicitly marked Python note examples or run them after review."""
+"""List note fences, inspect marked Python examples or run them after review."""
 
 from __future__ import annotations
 
 import argparse
 import ast
 from dataclasses import dataclass
+import hashlib
 import importlib.metadata
 import importlib.util
+import json
 import math
 import os
 from pathlib import Path
@@ -18,8 +20,10 @@ import tempfile
 
 try:
     from .run_with_timeout import run_capture
+    from .safe_io import read_bytes_no_follow, validate_input_root
 except ImportError:
     from run_with_timeout import run_capture
+    from safe_io import read_bytes_no_follow, validate_input_root
 
 
 MARKER_PREFIX = "<!-- runnable: python-e2e"
@@ -106,14 +110,70 @@ def exact_requirement_versions(path: Path = RUNTIME_REQUIREMENTS_PATH) -> dict[s
     return pins
 
 
-def fence_end(lines: list[str], start: int, delimiter: str) -> int | None:
+def fence_end(
+    lines: list[str], start: int, delimiter: str, *, strict_indent: bool = False
+) -> int | None:
     character = delimiter[0]
     minimum_length = len(delimiter)
     for index in range(start + 1, len(lines)):
-        candidate = lines[index].rstrip("\r\n").strip()
+        raw = lines[index].rstrip("\r\n")
+        if strict_indent and not re.fullmatch(r" {0,3}[`~]+[ \t]*", raw):
+            continue
+        candidate = raw.strip()
         if len(candidate) >= minimum_length and set(candidate) == {character}:
             return index
     return None
+
+
+def list_fences(root: Path, note: Path) -> int:
+    """List literal top-level fences in one saved note without loading examples."""
+    if note.anchor or ".." in note.parts or note.suffix.casefold() != ".md":
+        print("expected a relative Markdown file under --root", file=sys.stderr)
+        return 2
+    try:
+        data = read_bytes_no_follow(validate_input_root(root) / note)
+        text = data.decode("utf-8-sig").replace("\r\n", "\n").replace("\r", "\n")
+    except (OSError, ValueError) as error:
+        print(f"cannot read review input: {error}", file=sys.stderr)
+        return 2
+
+    lines = text.split("\n")
+    blocks = []
+    failures = []
+    next_line = 0
+    for index, line in enumerate(lines):
+        if index < next_line:
+            continue
+        match = FENCE_OPEN_RE.fullmatch(line)
+        if match is None:
+            continue
+        delimiter = match.group(1)
+        info = line[match.end(1) :].strip()
+        if delimiter[0] == "`" and "`" in info:
+            continue
+        language = info.split(maxsplit=1)[0].casefold() if info else ""
+        if language and not re.fullmatch(r"[a-z0-9_+.#-]{1,64}", language):
+            language = "other"
+        end = fence_end(lines, index, delimiter, strict_indent=True)
+        if end is None:
+            failures.append(f"unclosed fence on line {index + 1}")
+            break
+        body = "".join(row + "\n" for row in lines[index + 1 : end])
+        blocks.append({
+            "language": language,
+            "line": index + 1,
+            "end": end + 1,
+            "body_sha256": hashlib.sha256(body.encode("utf-8")).hexdigest(),
+        })
+        next_line = end + 1
+
+    print(json.dumps({
+        "note": note.as_posix(),
+        "fences": blocks,
+        "executed": 0,
+        "errors": failures,
+    }))
+    return int(bool(failures))
 
 
 def parse_runtime_markdown(
@@ -277,6 +337,12 @@ def main(argv: list[str] | None = None) -> int:
     )
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument(
+        "--list-fences",
+        type=Path,
+        metavar="NOTE",
+        help="print a JSON inventory of top-level fences in one root-relative note without execution",
+    )
+    mode.add_argument(
         "--list-marked",
         action="store_true",
         help="list marked locations and check syntax and requirement names without probes or execution",
@@ -287,6 +353,10 @@ def main(argv: list[str] | None = None) -> int:
         help="confirm that every marked block was manually reviewed and is trusted",
     )
     args = parser.parse_args(argv)
+    if args.list_fences is not None:
+        if args.require_marked:
+            parser.error("--require-marked is for the Python marker check")
+        return list_fences(args.root, args.list_fences)
     if not args.root.is_dir():
         parser.error("--root must be an existing directory")
 
