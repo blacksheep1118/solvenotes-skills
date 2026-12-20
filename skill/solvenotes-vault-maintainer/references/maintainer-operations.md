@@ -188,6 +188,16 @@ in context, including adjacent lines. The checker looks for repeated uses of
 “保证” on one line and uses punctuation, table cells and contrastive words
 to separate them. It cannot infer every omitted subject or qualifier.
 
+For 几乎必然, check what probability model the author has in mind. Two
+independent draws from a continuous distribution coincide with probability
+zero. Rounding both values to whole numbers can give them a positive
+chance of matching. Identify the distribution, any independence assumption
+and how the observations are represented. Keep the distinction between
+probability one and a claim about every possible outcome. The checker
+recognizes a limited set of nearby mathematical subjects and leaves the
+proof to the reviewer. A separate prediction about a service still needs
+evidence.
+
 Check each condition against the conclusion it governs. For example,
 `若整数为偶数，且大于二，则它必然是合数` follows by factoring out
 two. At the boundary, two itself is prime. An explicit premise can still

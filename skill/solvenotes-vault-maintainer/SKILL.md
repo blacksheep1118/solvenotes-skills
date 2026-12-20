@@ -140,6 +140,9 @@ Treat naturalness and certainty scans as contextual review candidates. Preserve 
 Read each use of “保证” with its own subject and scope. Check the evidence
 for a separate promise even when the same sentence also denies one.
 
+Preserve the probabilistic meaning of 几乎必然. Identify the random quantity
+and check the assumptions before explaining why the exception has probability zero.
+
 After generating prose, check for escaped paragraph breaks in the saved Markdown.
 Keep literal escape sequences in teaching examples inside code spans or fences.
 See [prose checks](references/maintainer-operations.md#editing-and-deletion-rules).

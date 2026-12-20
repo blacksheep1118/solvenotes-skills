@@ -66,6 +66,51 @@ def test_guarantee_scope_keeps_conditions_quotes_and_predicates_distinct() -> No
             assert issue.high_confidence, text
 
 
+def test_probability_one_needs_a_mathematical_review() -> None:
+    for text in (
+        "两次独立连续抽样在实数模型下几乎必然得到相异结果。",
+        "来自连续分布的独立样本几乎必然互不相等。",
+        "这列随机变量几乎必然趋于零。",
+        "样本均值几乎必然收敛到零。",  # Not true without additional assumptions.
+    ):
+        issue, = audit_line(text, 7, "demo.md")
+        assert issue.category == "MANUAL_REVIEW" and not issue.high_confidence, text
+        assert "概率" in issue.suggestion and issue.sentence == text
+
+
+def test_probability_one_does_not_excuse_an_unrelated_claim() -> None:
+    for text in (
+        "服务几乎必然成功。",
+        "连续分布已讲完，服务几乎必然成功。",
+        "采样完成后处理几乎必然成功。",
+        "两次独立连续抽样必然取到不同的数。",
+        "系统对随机变量做了记录，几乎必然修复故障。",
+        "独立连续抽样后服务几乎必然成功。",
+        "| 连续分布 | 服务几乎必然成功 |",
+    ):
+        issue, = audit_line(text, 8, "demo.md")
+        assert issue.high_confidence, text
+    for suffix in ("，产品必然成功", "但产品几乎必然成功", "且必然成功", " | 传输必然成功 |", "且产品必然成功"):
+        text = "样本均值几乎必然收敛" + suffix + "。"
+        first, second = audit_line(text, 8, "demo.md")
+        assert not first.high_confidence and second.high_confidence, text
+        assert deduplicate_issues([second, first]) == [second]
+    for join in (" 且 ", "，", " | "):
+        text = "服务必然成功" + join + "样本均值几乎必然收敛。"
+        first, second = audit_line(text, 8, "demo.md")
+        assert first.high_confidence and not second.high_confidence, text
+        assert deduplicate_issues([second, first]) == [first]
+
+
+def test_probability_one_preserves_code_questions_and_quotations() -> None:
+    for text in (
+        "`随机变量几乎必然相同`",
+        "样本均值几乎必然收敛吗？",
+        "请判断“随机变量几乎必然相等”。",
+    ):
+        assert not audit_line(text, 9, "demo.md"), text
+
+
 def test_explicit_premise_needs_a_proof_check() -> None:
     for text in (
         "先定范围。若整数为偶数，且大于二，则它必然是合数。",

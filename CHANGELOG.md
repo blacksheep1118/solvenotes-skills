@@ -4,6 +4,8 @@ All notable changes to this repository are documented here.
 
 ## Unreleased
 
+- Route mathematical uses of 几乎必然 to a probability-one review. Keep separate engineering claims subject to strict checks.
+
 - Check repeated Chinese guarantees separately. Keep an explicit denial from hiding a neighboring claim, with the full sentence retained for review.
 
 - Detect literal paragraph separators between Chinese sentences in study notes. Preserve escape sequences in Markdown code examples.

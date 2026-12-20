@@ -117,6 +117,14 @@ COORDINATED_ITEM_CONTINUATION = re.compile(
 CERTAINTY_CLAUSE_BOUNDARY = re.compile(
     r"[，,;；。！？\n]|但是|然而|不过|可是|(?<!不)但|却"
 )
+CERTAINTY_JOIN = re.compile(r"[|]|(?:并|而)?且")
+# Match only an adjacent mathematical subject. The phrase 几乎必然 on
+# its own may also be an unsupported promise about a product.
+ALMOST_SURE_PREFIX = re.compile(
+    r"(?:独立(?:连续)?(?:抽样|采样)|独立(?:同分布)?样本|随机变量|随机序列|"
+    r"随机过程|样本均值|马尔可夫链|鞅序列)"
+    r"(?:在(?:理想)?(?:实数|连续|无原子)模型下)?\s*几乎\s*$"
+)
 # Keep these patterns specific to 保证. A denial of an assurance cannot
 # qualify a separate claim about another result.
 DENIED_GUARANTEE = re.compile(
@@ -252,6 +260,16 @@ def _certainty_clause_context(text: str, start: int, end: int) -> str:
         clause_start += prior_certainties[-1].end()
     next_boundary = CERTAINTY_CLAUSE_BOUNDARY.search(text, end)
     clause_end = next_boundary.start() if next_boundary else len(text)
+    # Repeated claims can share a clause or occupy adjacent table cells.
+    # Keep a formal predicate like 收敛 attached to its own occurrence.
+    if prior_certainties:
+        for join in CERTAINTY_JOIN.finditer(text, clause_start, start):
+            clause_start = join.end()
+    following = text.find("必然", end, clause_end)
+    if following >= 0:
+        boundary = CERTAINTY_JOIN.search(text, end, following)
+        if boundary:
+            clause_end = boundary.start()
     return text[clause_start:clause_end].strip()
 
 
@@ -444,6 +462,9 @@ def audit_line(line: str, line_number: int, relative_file: str) -> list[Issue]:
                 continue
             claim_context = _certainty_clause_context(prose, match.start(), match.end())
         category = classify_claim(term, claim_context)
+        almost_sure = term == "必然" and ALMOST_SURE_PREFIX.search(prose, 0, match.start()) is not None
+        if almost_sure and category in {"ENGINEERING_PROMISE", "FORMAL_GUARANTEE"}:
+            category = "MANUAL_REVIEW"
         if category in {"QUESTION_OR_QUOTE", "LABEL_OR_SCHEMA"}:
             continue
         # Imperative/prescriptive phrases state a requirement or procedure;
@@ -480,8 +501,8 @@ def audit_line(line: str, line_number: int, relative_file: str) -> list[Issue]:
         if term == "显著提升" and EVIDENCE_RE.search(sentence):
             continue
         high_confidence = _high_confidence(term, claim_context)
-        if term == "必然" and _paired_conditional(prose, match.start()):
-            # A premise is present. Whether it suffices is a separate question.
+        if term == "必然" and (almost_sure or _paired_conditional(prose, match.start())):
+            # Review the mathematical claim without assuming its premises suffice.
             category = "MANUAL_REVIEW"
             high_confidence = False
         issues.append(
@@ -490,7 +511,10 @@ def audit_line(line: str, line_number: int, relative_file: str) -> list[Issue]:
                 line_number,
                 term,
                 _sentence(visible, match.start(), match.end()),
-                _suggestion(term, category),
+                (
+                    "核对概率模型和成立前提，说明例外事件为何概率为零。检查有限精度下结论是否仍成立。"
+                    if almost_sure else _suggestion(term, category)
+                ),
                 high_confidence,
                 "high" if high_confidence else "review",
                 category,
