@@ -314,6 +314,42 @@ def test_custom_pattern_can_still_flag_format_fields(tmp_path: Path, sentence: s
     assert "strict_study_residue" in issue_kinds(issues)
 
 
+@pytest.mark.parametrize(
+    ("sentence", "flagged"),
+    [
+        ("计算均值前剔除占位样本（sentinel）。", False),
+        ("验证占位样本对真实预测的影响。", False),
+        ("排除占位样本，再按有效计数求均值。", False),
+        ("屏蔽占位样本后，用 `read(x)` 的参数占位符表示输入。", False),
+        ("占位样本的有效掩码为零。", False),
+        ("屏蔽占位样本，图先占位。", True),
+        ("| 图先占位 | 用掩码过滤占位样本 |", True),
+        ("占位样本(SENTINEL) 不能计入分母。下一节占位。", True),
+        ("排除占位样本。应比较有无占位样本时真实行的输出。", False),
+        ("比较有无占位样本时的输出。总结先占位。", True),
+        ("先留占位样本供排版。", True),
+        ("占位样本", True),
+        ("排除占位错误。", True),
+        ("`屏蔽`占位样本", True),
+        ("屏蔽占位样本，正文还有套话。", True),
+    ],
+)
+def test_padding_samples_preserve_other_warnings(tmp_path: Path, sentence: str, flagged: bool):
+    vault = tmp_path / "vault"
+    write(vault / "note.md", f"# Note\n\n{sentence}\n")
+    issues = find_vault_issues(vault, strict_study=True, profile="solvenotes")
+    assert ("strict_study_residue" in issue_kinds(issues)) is flagged
+
+
+def test_custom_pattern_can_still_flag_padding_samples(tmp_path: Path):
+    vault = tmp_path / "vault"
+    write(vault / "note.md", "# Note\n\n计算平均值前屏蔽占位样本。\n")
+    patterns = tmp_path / "patterns.txt"
+    write(patterns, "text:占位样本\n")
+    issues = find_vault_issues(vault, profile="solvenotes", pattern_files=[patterns])
+    assert "strict_study_residue" in issue_kinds(issues)
+
+
 def test_pattern_file_adds_custom_residue_patterns(tmp_path: Path):
     vault = tmp_path / "vault"
     patterns = tmp_path / "patterns.txt"

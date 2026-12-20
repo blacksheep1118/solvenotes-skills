@@ -4,6 +4,8 @@ All notable changes to this repository are documented here.
 
 ## Unreleased
 
+- Distinguish masked padding samples from unfinished prose in the Solvenotes study check. Keep adjacent warnings and custom pattern matches visible.
+
 - Keep explicit conditional conclusions available for review in the Chinese certainty checker. Preserve the strongest finding when a later clause makes an unsupported claim in the same sentence.
 
 - Added `--list-marked` for a static inventory of Python examples without runtime probes or execution. Documented fixed-input checks for numerical claims and ways to review examples when training is outside scope.
