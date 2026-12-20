@@ -25,6 +25,7 @@ except ImportError:
 
 
 MIN_TEXT_CHARS_PER_PAGE = 20
+MIN_IMAGE_AREA_FRACTION = 1 / 8
 MIN_REPEATED_LINES = 12
 MIN_LINE_SHARE_PERCENT = 60
 MIN_NONEMPTY_PAGE_RATIO = 0.5
@@ -53,6 +54,7 @@ class PdfBackendResult:
     name: str
     pages: list[str]
     error: str | None = None
+    image_pages: tuple[int, ...] = ()
 
     @property
     def page_count(self) -> int:
@@ -79,12 +81,16 @@ class PdfBackendResult:
                 blank.append(number)
             elif dominant_repeated_line(page):
                 repeated.append(number)
+        # Blank pages already have a more specific warning. Retain the
+        # placement evidence even if a retry recovered a caption.
+        images = [n for n in self.image_pages if self.pages[n - 1].strip()]
         return tuple(
             f"Warning: {reason} PDF pages {', '.join(map(str, numbers))}. "
             "Inspect the rendered pages before relying on the text."
             for reason, numbers in (
                 ("no extracted text on", blank),
                 ("one repeated line dominates", repeated),
+                ("large image alongside text on", images),
             )
             if numbers
         )
@@ -152,6 +158,40 @@ def replacement_pages(result: PdfBackendResult) -> tuple[int, ...]:
     return tuple(i for i, page in enumerate(result.pages, 1) if "\ufffd" in page)
 
 
+class _PageTexts(list[str]):
+    """Preserve the list interface and collect placement hints in the same pass."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.image_pages: list[int] = []
+
+
+def _page_text(page) -> tuple[str, bool]:
+    has_image = False
+
+    def check_placement(operator, operands, matrix, _text_matrix):
+        nonlocal has_image
+        if has_image or operator != b"Do" or not operands:
+            return
+        try:
+            # PDF draws an image into a unit square. The absolute determinant
+            # also accounts for rotated or reflected images. Clipping and
+            # nested form resources can make this estimate inaccurate.
+            a, b, c, d = matrix[:4]
+            area = abs(a * d - b * c)
+            box = page.cropbox
+            page_area = float(box.width) * float(box.height)
+            if page_area > 0 and area >= page_area * MIN_IMAGE_AREA_FRACTION:
+                obj = page["/Resources"]["/XObject"][operands[0]]
+                has_image = obj.get("/Subtype") == "/Image"
+        except Exception:
+            # An optional resource lookup must never discard readable text.
+            return
+
+    text = page.extract_text(visitor_operand_before=check_placement)
+    return text or "", has_image
+
+
 def extract_with_pypdf(source: bytes) -> list[str]:
     try:
         from pypdf import PdfReader
@@ -161,10 +201,12 @@ def extract_with_pypdf(source: bytes) -> list[str]:
     reader = PdfReader(BytesIO(source))
     if len(reader.pages) > MAX_PDF_PAGES:
         raise PdfExtractionError(f"pypdf page count exceeds limit ({MAX_PDF_PAGES})")
-    pages = []
+    pages = _PageTexts()
     char_count = 0
-    for page in reader.pages:
-        text = page.extract_text() or ""
+    for number, page in enumerate(reader.pages, 1):
+        text, has_image = _page_text(page)
+        if has_image:
+            pages.image_pages.append(number)
         char_count += len(text)
         if char_count > MAX_EXTRACTED_TEXT_CHARS:
             raise PdfExtractionError(
@@ -263,11 +305,20 @@ def choose_backend(source: bytes) -> PdfBackendResult:
     attempted: list[PdfBackendResult] = []
     best: PdfBackendResult | None = None
 
+    image_pages: tuple[int, ...] = ()
+    image_page_count = 0
     for name, extractor in backends:
         try:
             pages = extractor(source)
             validate_extracted_pages(name, pages)
-            result = PdfBackendResult(name=name, pages=[normalize_page(page) for page in pages])
+            if isinstance(pages, _PageTexts):
+                image_pages = tuple(pages.image_pages)
+                image_page_count = len(pages)
+            result = PdfBackendResult(
+                name=name,
+                pages=[normalize_page(page) for page in pages],
+                image_pages=image_pages if len(pages) == image_page_count else (),
+            )
         except Exception as exc:
             result = PdfBackendResult(name=name, pages=[], error=str(exc))
         attempted.append(result)

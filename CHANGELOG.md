@@ -4,6 +4,8 @@ All notable changes to this repository are documented here.
 
 ## Unreleased
 
+- Flag PDF pages where large images accompany readable text. The extractor keeps captions and reports page numbers in the Markdown and pipeline manifest. The check uses image placement during pypdf text extraction.
+
 - Distinguish tokens taking up space on a stack from unfinished text in the Solvenotes study check. Preserve other warnings on the same line and explicit user patterns.
 
 - Preserve column positions in PPTX tables, including empty cells, repeated rows and line breaks inside cells. Both readers emit numbered rows with JSON arrays, and the cleaner processes each cell independently.

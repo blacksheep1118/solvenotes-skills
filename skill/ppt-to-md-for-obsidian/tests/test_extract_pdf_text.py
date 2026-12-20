@@ -13,6 +13,10 @@ def write_blank_pdf(path: Path) -> None:
         b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 72 72] /Resources << >> /Contents 4 0 R >>",
         b"<< /Length 0 >>\nstream\n\nendstream",
     ]
+    write_pdf_objects(path, objects)
+
+
+def write_pdf_objects(path: Path, objects: list[bytes]) -> None:
     chunks = [b"%PDF-1.4\n"]
     offsets = [0]
     for index, obj in enumerate(objects, start=1):
@@ -288,3 +292,107 @@ def test_majority_is_measured_by_characters_and_is_order_independent(prefix):
     lines = short + long if prefix else long + short
     assert extract_pdf_text.dominant_repeated_line("\n".join(lines))
     assert not extract_pdf_text.dominant_repeated_line("\n".join(lines + ["x"]))
+
+
+def write_caption_pdf(path: Path, matrix: str, *, draw: bool = True, caption: bool = True) -> None:
+    """Place the same one-pixel resource at different sizes in a 200 by 100 crop."""
+    def stream(header: bytes, data: bytes) -> bytes:
+        size = str(len(data)).encode("ascii")
+        return b"<< " + header + b" /Length " + size + b" >>\nstream\n" + data + b"\nendstream"
+
+    text = b"BT /F1 10 Tf 10 80 Td (Caption for the worked example) Tj ET\n"
+    image = f"q {matrix} cm /Fig Do Q\n".encode("ascii") if draw else b""
+    page = (
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 200] /CropBox [0 0 200 100] "
+        b"/Resources << /Font << /F1 3 0 R >> /XObject << /Fig 4 0 R >> >> /Contents "
+    )
+    write_pdf_objects(path, [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [5 0 R 6 0 R] /Count 2 >>",
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+        stream(b"/Type /XObject /Subtype /Image /Width 1 /Height 1 "
+               b"/ColorSpace /DeviceGray /BitsPerComponent 8", b"\x80"),
+        page + b"7 0 R >>",
+        page + b"8 0 R >>",
+        stream(b"", text + text),
+        stream(b"", (text if caption else b"") + image + image),
+    ])
+
+
+IMAGE_WARNING = "large image alongside text on PDF pages 2"
+
+
+@pytest.mark.parametrize(
+    ("matrix", "draw", "expected"),
+    [
+        ("50 0 0 50 0 0", True, True),
+        ("50 0 0 49 0 0", True, False),
+        ("0 50 -60 0 60 0", True, True),
+        ("-50 0 0 50 50 0", True, True),
+        ("60 50 50 60 0 0", True, False),
+        ("200 0 0 100 0 0", False, False),
+        ("200 0 0 100 0 0", True, True),
+    ],
+)
+def test_pdf_image_placement_uses_drawn_area(tmp_path, matrix, draw, expected):
+    path = tmp_path / "figures.pdf"
+    write_caption_pdf(path, matrix, draw=draw)
+    item = extract_pdf_result(path)
+    assert item.backend == "pypdf" and not item.low_coverage
+    assert item.page_count == 2 and item.empty_pages == 0
+    assert item.markdown.count("Caption for the worked example") == 3
+    assert item.text_warning.count(IMAGE_WARNING) == int(expected)
+    assert item.markdown.count(IMAGE_WARNING) == int(expected)
+    assert "Caption" not in item.text_warning
+
+
+def test_pdf_image_placement_avoids_duplicate_blank_warning(tmp_path):
+    path = tmp_path / "figures.pdf"
+    write_caption_pdf(path, "100 0 0 60 0 0", caption=False)
+    result = extract_pdf_result(path)
+    assert "no extracted text on PDF pages 2" in result.text_warning
+    assert IMAGE_WARNING not in result.text_warning
+
+
+@pytest.mark.parametrize("count", [1, 2, 3])
+def test_pdf_image_placement_retry_checks_page_count(tmp_path, monkeypatch, count):
+    path = tmp_path / "figures.pdf"
+    write_caption_pdf(path, "100 0 0 60 0 0", caption=False)
+    pages = extract_pdf_text.extract_with_pypdf(path.read_bytes())
+    pages[0] = ""
+    monkeypatch.setattr(extract_pdf_text, "extract_with_pypdf", lambda _: pages)
+    monkeypatch.setattr(extract_pdf_text, "extract_with_pdfplumber", lambda _: ["Caption recovered. " * 3] * count)
+    result = extract_pdf_result(path)
+    assert result.backend == "pdfplumber"
+    assert (IMAGE_WARNING in result.text_warning) == (count == 2)
+
+
+def test_pdf_image_placement_pipeline(tmp_path):
+    from scripts.ppt_to_obsidian_pipeline import PipelineConfig, run
+
+    path = tmp_path / "figures.pdf"
+    write_caption_pdf(path, "100 0 0 60 0 0")
+    config = PipelineConfig(source=path, output_dir=tmp_path / "out")
+    item, = run(config)
+    assert item.partial and not item.low_coverage
+    for artifact in (item.raw, item.cleaned, config.output_dir / "pipeline_manifest.md"):
+        assert IMAGE_WARNING in artifact.read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("case", ["form", "missing", "broken", "empty", "degenerate"])
+def test_pdf_image_placement_keeps_text_for_other_resources(case):
+    from types import SimpleNamespace
+
+    class StubPage(dict):
+        cropbox = SimpleNamespace(width=200, height=0 if case == "degenerate" else 100)
+
+        def extract_text(self, *, visitor_operand_before):
+            args = [] if case == "empty" else ["/Fig"]
+            visitor_operand_before(b"Do", args, [100, 0, 0, 50, 0, 0], None)
+            return "Original caption"
+
+    page = StubPage()
+    if case != "missing":
+        obj = {"/Subtype": "/Form" if case == "form" else "/Image"}
+        page["/Resources"] = {"/XObject": {"/Fig": None if case == "broken" else obj}}
+    assert extract_pdf_text._page_text(page) == ("Original caption", False)
