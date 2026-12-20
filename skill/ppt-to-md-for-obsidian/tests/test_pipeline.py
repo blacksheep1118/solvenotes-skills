@@ -622,3 +622,26 @@ def test_pipeline_writer_failure_keeps_existing_output(monkeypatch, tmp_path: Pa
 
     assert output.read_text(encoding="utf-8") == "original\n"
     assert list(output_dir.glob(".result.md.*.tmp")) == []
+
+
+@pytest.mark.parametrize(
+    ("suspect", "warning"),
+    [
+        ("", "no extracted text on PDF pages 2"),
+        ("Page decoration\n" * 48, "repeated line dominates PDF pages 2"),
+    ],
+    ids=["blank", "repeated"],
+)
+def test_pdf_review_pages_are_visible_in_pipeline(monkeypatch, tmp_path, suspect, warning):
+    from scripts import extract_pdf_text
+
+    source = tmp_path / "slides.pdf"
+    source.write_bytes(b"%PDF-1.4\n")
+    text = "A paragraph with enough text to pass the document coverage check."
+    monkeypatch.setattr(extract_pdf_text, "extract_with_pypdf", lambda _: [text, suspect, text])
+    config = PipelineConfig(source=source, output_dir=tmp_path / "out")
+    item, = run(config)
+    assert item.partial and not item.low_coverage
+    for artifact in (item.raw, item.cleaned, config.output_dir / "pipeline_manifest.md"):
+        assert warning in artifact.read_text(encoding="utf-8")
+    assert "Page decoration" not in (config.output_dir / "pipeline_manifest.md").read_text(encoding="utf-8")

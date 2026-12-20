@@ -408,7 +408,7 @@ def extract_source(path: Path, config: PipelineConfig, converted_dir: Path) -> E
             actual_source=actual,
             text=pdf_result.markdown,
             backend=f"pdf:{pdf_result.backend}",
-            partial=bool(pdf_result.replacement_pages),
+            partial=bool(pdf_result.text_warning or pdf_result.empty_pages),
             notes=notes,
             low_coverage=pdf_result.low_coverage,
             empty_pages=pdf_result.empty_pages,

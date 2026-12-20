@@ -228,3 +228,63 @@ def test_extract_pdf_rejects_symlinked_input(tmp_path: Path, kind: str) -> None:
 
     with pytest.raises(extract_pdf_text.PdfExtractionError, match="symlink|does not exist"):
         extract_pdf_result(source)
+
+
+@pytest.mark.parametrize(
+    ("copies", "other", "expected"),
+    [(11, 0, False), (12, 32, True), (12, 33, False), (220, 80, True)],
+)
+def test_repeated_line_warning_depends_on_count_and_share(monkeypatch, tmp_path, copies, other, expected):
+    path = tmp_path / "slides.pdf"
+    path.write_bytes(b"%PDF-1.4\n")
+    page = ("  甲乙丙丁\t\n" * copies) + "X" * other
+    monkeypatch.setattr(extract_pdf_text, "extract_with_pypdf", lambda _: [page])
+    result = extract_pdf_result(path)
+    warning = "repeated line dominates PDF pages 1"
+    assert (warning in result.text_warning) == expected
+    assert (warning in result.markdown) == expected
+    assert not result.low_coverage
+    assert result.char_count == len(page.strip())
+    assert result.markdown.count("甲乙丙丁") == copies
+    assert "甲乙丙丁" not in result.text_warning
+
+
+def test_repeated_headers_on_distinct_pages_do_not_trigger_warning(monkeypatch, tmp_path):
+    path = tmp_path / "book.pdf"
+    path.write_bytes(b"%PDF-1.4\n")
+    pages = [f"An identical header across the book\np. {i}" for i in range(80)]
+    monkeypatch.setattr(extract_pdf_text, "extract_with_pypdf", lambda _: pages)
+    assert extract_pdf_result(path).text_warning == ""
+
+
+def test_blank_and_repeated_page_warnings_survive_character_retry(monkeypatch, tmp_path):
+    path = tmp_path / "combined.pdf"
+    path.write_bytes(b"%PDF-1.4\n")
+    text = "Example derivative and a rendered graph with annotations."
+    pages = [text + "\ufffd", " \t\n", "Repeated stamp\n" * 18 + text, "", text]
+    monkeypatch.setattr(extract_pdf_text, "extract_with_pypdf", lambda _: pages)
+    monkeypatch.setattr(extract_pdf_text, "extract_with_pdfplumber", lambda _: [])
+    monkeypatch.setattr(extract_pdf_text, "extract_with_pdftotext", lambda _: [])
+    result = extract_pdf_result(path)
+    assert not result.low_coverage
+    assert result.replacement_pages == (1,)
+    assert result.empty_pages == 2
+    for warning in (
+        "replacement characters on PDF pages 1",
+        "no extracted text on PDF pages 2, 4",
+        "repeated line dominates PDF pages 3",
+    ):
+        assert warning in result.text_warning
+        assert result.markdown.count(warning) == 1
+    assert result.markdown.count("Repeated stamp") == 18
+    assert "Example derivative" in result.markdown
+
+
+
+@pytest.mark.parametrize("prefix", [True, False])
+def test_majority_is_measured_by_characters_and_is_order_independent(prefix):
+    short = ["0"] * 32
+    long = ["long"] * 12
+    lines = short + long if prefix else long + short
+    assert extract_pdf_text.dominant_repeated_line("\n".join(lines))
+    assert not extract_pdf_text.dominant_repeated_line("\n".join(lines + ["x"]))

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 from dataclasses import dataclass
+from functools import cached_property
 from io import BytesIO
 from pathlib import Path
 import re
@@ -24,6 +25,8 @@ except ImportError:
 
 
 MIN_TEXT_CHARS_PER_PAGE = 20
+MIN_REPEATED_LINES = 12
+MIN_LINE_SHARE_PERCENT = 60
 MIN_NONEMPTY_PAGE_RATIO = 0.5
 LOW_COVERAGE_WARNING = "Warning: low text coverage; source may be scanned/image-only and needs OCR or manual inspection."
 MAX_PDF_INPUT_BYTES = 256 * 1024 * 1024
@@ -67,6 +70,25 @@ class PdfBackendResult:
     def nonempty_page_count(self) -> int:
         return self.page_count - self.empty_page_count
 
+    @cached_property
+    def review_warnings(self) -> tuple[str, ...]:
+        blank = []
+        repeated = []
+        for number, page in enumerate(self.pages, 1):
+            if not page.strip():
+                blank.append(number)
+            elif dominant_repeated_line(page):
+                repeated.append(number)
+        return tuple(
+            f"Warning: {reason} PDF pages {', '.join(map(str, numbers))}. "
+            "Inspect the rendered pages before relying on the text."
+            for reason, numbers in (
+                ("no extracted text on", blank),
+                ("one repeated line dominates", repeated),
+            )
+            if numbers
+        )
+
 
 @dataclass(frozen=True)
 class PdfExtractionResult:
@@ -77,10 +99,12 @@ class PdfExtractionResult:
     char_count: int
     page_count: int
     replacement_pages: tuple[int, ...] = ()
+    review_warnings: tuple[str, ...] = ()
 
     @property
     def text_warning(self) -> str:
-        return replacement_warning(self.replacement_pages)
+        messages = (replacement_warning(self.replacement_pages), *self.review_warnings)
+        return " ".join(filter(None, messages))
 
 
 def replacement_warning(pages: tuple[int, ...]) -> str:
@@ -88,6 +112,31 @@ def replacement_warning(pages: tuple[int, ...]) -> str:
         return ""
     numbers = ", ".join(map(str, pages))
     return f"Warning: replacement characters on PDF pages {numbers}. Check the rendered pages before using the text."
+
+
+def dominant_repeated_line(page: str) -> bool:
+    """Flag a possible tiled watermark while keeping the text intact."""
+    lines = [line.strip() for line in page.splitlines() if line.strip()]
+    if len(lines) < MIN_REPEATED_LINES:
+        return False
+    # The threshold is above half. Cancel equal character weights between
+    # different lines to find the only possible majority, then verify it.
+    candidate = ""
+    balance = total = 0
+    for line in lines:
+        weight = len(line)
+        total += weight
+        if line == candidate:
+            balance += weight
+        elif balance < weight:
+            candidate, balance = line, weight - balance
+        else:
+            balance -= weight
+    copies = lines.count(candidate)
+    return (
+        copies >= MIN_REPEATED_LINES
+        and 100 * copies * len(candidate) >= MIN_LINE_SHARE_PERCENT * total
+    )
 
 
 def normalize_page(text: str) -> str:
@@ -257,6 +306,8 @@ def render_markdown(path: Path, result: PdfBackendResult, *, low_coverage: bool)
     warning = replacement_warning(replacement_pages(result))
     if warning:
         out.extend([warning, ""])
+    for warning in result.review_warnings:
+        out.extend([warning, ""])
     out.extend(
         [
             f"- Backend: `{result.name}`",
@@ -295,6 +346,7 @@ def extract_pdf_result(path: Path) -> PdfExtractionResult:
         char_count=result.text_char_count,
         page_count=result.page_count,
         replacement_pages=replacement_pages(result),
+        review_warnings=result.review_warnings,
     )
 
 

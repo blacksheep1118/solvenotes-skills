@@ -4,6 +4,8 @@ All notable changes to this repository are documented here.
 
 ## Unreleased
 
+- Flag PDF pages with no extracted text or one heavily repeated line, even when the document has a high character count. Keep original page text and include the affected page numbers in the pipeline manifest.
+
 - The MAP terminology test now accepts explicitly quoted course wording alongside the standard expansion. It still checks for unqualified alternate definitions elsewhere in the note.
 
 - Added an optional review for ambiguous vertical bars in inline math in Markdown tables. The existing table checks keep their output and exit status.
