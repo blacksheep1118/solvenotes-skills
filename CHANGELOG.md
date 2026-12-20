@@ -4,6 +4,8 @@ All notable changes to this repository are documented here.
 
 ## Unreleased
 
+- Detect literal paragraph separators between Chinese sentences in study notes. Preserve escape sequences in Markdown code examples.
+
 - Add a read-only fence inventory for checking final Markdown examples against reviewed inputs, including repeated SQL blocks and notes that mix several languages.
 
 - Add worked checks for supervision boundaries, duplicate ranking results, purchase attribution and historical replay in the algorithm job guide.

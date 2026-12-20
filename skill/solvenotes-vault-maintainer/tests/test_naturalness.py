@@ -16,6 +16,46 @@ def test_placeholder_is_high_confidence(monkeypatch, tmp_path: Path) -> None:
     assert payload["high_confidence"][0]["kind"] == "placeholder"
 
 
+def test_literal_paragraph_breaks_are_local_to_prose(monkeypatch, tmp_path: Path) -> None:
+    note = tmp_path / "escapes.md"
+    note.write_text(
+        r"""---
+note_type: course_note
+description: 甲。\n\n乙
+---
+
+有几种颜色？\n\n先按类别分组。
+第一行。\r\n\r\n第二行。
+真实换行。
+
+另一段。单个转义。\n另起一行。数学符号 $\nu$ 和 $\nabla$。
+`示例。\n\n代码` 以及 ``示例。\n\n代码``。
+<!-- 说明。\n\n注释 -->
+~~~text
+示例。\n\n代码
+~~~
+
+    缩进。\n\n代码
+
+```python
+print("示例。\n\n代码")
+```
+`保留。\n\n示例` 正文。\n\n下一段。
+""",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(check_naturalness, "markdown_files", lambda: [note])
+    monkeypatch.setattr(check_naturalness, "rel", lambda path: path.name)
+    monkeypatch.setattr(check_naturalness, "read_text", lambda path: path.read_text(encoding="utf-8"))
+
+    issues = check_naturalness.scan()["high_confidence"]
+    assert [(issue["kind"], issue["line"]) for issue in issues] == [
+        ("literal_paragraph_break", 6),
+        ("literal_paragraph_break", 7),
+        ("literal_paragraph_break", 22),
+    ]
+
+
 def test_formal_word_and_topic_specific_prose_are_not_naturalness_errors(
     monkeypatch, tmp_path: Path
 ) -> None:

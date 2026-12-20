@@ -174,6 +174,13 @@ Checks should report context and confidence. A checker may fail on a confirmed
 structural violation, but it must not rewrite a note or classify every mention
 of a word such as “保证” or “解决” as a factual error.
 
+The strict naturalness check reports `literal_paragraph_break` when Chinese
+sentence punctuation is immediately followed by the literal characters `\n\n`
+or `\r\n\r\n` and another Han character. Inspect the reported line in the saved
+file. If the two sentences belong in separate paragraphs, insert a real blank
+line. If the lesson discusses the literal text, use a code span or fenced
+example. Never replace escape sequences across an entire file.
+
 Check each condition against the conclusion it governs. For example,
 `若整数为偶数，且大于二，则它必然是合数` follows by factoring out
 two. At the boundary, two itself is prime. An explicit premise can still

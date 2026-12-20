@@ -137,6 +137,10 @@ Read each affected note before editing, preserve useful content and evidence, an
 
 Treat naturalness and certainty scans as contextual review candidates. Preserve sound theorem statements, negations, quotations, and technical terms; improve the explanation rather than mechanically replacing keywords. Missing courseware limits source fidelity, while independent factual verification can still proceed.
 
+After generating prose, check for escaped paragraph breaks in the saved Markdown.
+Keep literal escape sequences in teaching examples inside code spans or fences.
+See [prose checks](references/maintainer-operations.md#editing-and-deletion-rules).
+
 ## Output Contract
 
 Name the selected output profile and any import/rendering checks actually completed. Distinguish generated files from files imported into an application.

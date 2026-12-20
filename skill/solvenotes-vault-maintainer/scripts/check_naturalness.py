@@ -18,6 +18,9 @@ from pathlib import Path
 from notes_utils import frontmatter_note_type, markdown_files, read_text, rel, text_without_code
 
 PLACEHOLDER_RE = re.compile(r"(?:在此填写|待补充|<待填写>)", re.I)
+# Match a complete escaped separator in running Chinese text. A lone escape
+# could be a programming example or the start of a TeX command such as \nu.
+LITERAL_PARAGRAPH_BREAK_RE = re.compile(r"[。！？](?:\\n\\n|\\r\\n\\r\\n)[\u3400-\u9fff]")
 TASK_LIST_PREFIX_RE = re.compile(r"^(?:[-*+]\s+|\d+[.)]\s+)(.*)$")
 TASK_HEADING_PREFIX_RE = re.compile(r"^#{1,6}\s+(.+?)\s*$")
 TASK_MARKER_RE = re.compile(r"^(?:TODO|FIXME|TBD)(?![A-Za-z0-9_])(.*)$", re.I)
@@ -272,6 +275,15 @@ def scan() -> dict[str, object]:
         note_files.append(path)
         prose = text_without_code(mask_frontmatter(text))
         for line_number, line in enumerate(prose.splitlines(), 1):
+            if LITERAL_PARAGRAPH_BREAK_RE.search(line) and not HTML_COMMENT_RE.match(line):
+                high_confidence.append(
+                    {
+                        "path": relative,
+                        "line": line_number,
+                        "kind": "literal_paragraph_break",
+                        "context": line.strip(),
+                    }
+                )
             if PLACEHOLDER_RE.search(line) or is_task_placeholder(line):
                 high_confidence.append(
                     {"path": relative, "line": line_number, "kind": "placeholder", "context": line.strip()}
