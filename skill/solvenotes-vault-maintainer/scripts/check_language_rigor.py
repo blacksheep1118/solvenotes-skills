@@ -185,17 +185,14 @@ class Issue:
 
 
 def deduplicate_issues(issues: list[Issue]) -> list[Issue]:
-    """Keep the first issue for each rendered sentence-level claim."""
+    """Keep the strongest occurrence without reordering sentences."""
 
-    unique: list[Issue] = []
-    seen: set[tuple[str, int, str, str]] = set()
+    unique: dict[tuple[str, int, str, str], Issue] = {}
     for issue in issues:
         key = (issue.file, issue.line, issue.term, issue.sentence)
-        if key in seen:
-            continue
-        seen.add(key)
-        unique.append(issue)
-    return unique
+        if key not in unique or (issue.high_confidence and not unique[key].high_confidence):
+            unique[key] = issue
+    return list(unique.values())
 
 
 def _sentence(text: str, start: int, end: int) -> str:
@@ -243,6 +240,24 @@ def _certainty_clause_context(text: str, start: int, end: int) -> str:
     return text[clause_start:clause_end].strip()
 
 
+def _paired_conditional(text: str, start: int) -> bool:
+    """Recognize an explicit 若…，则… premise only for its first conclusion."""
+
+    left = max(text.rfind(mark, 0, start) for mark in "。！？!?；;\n") + 1
+    prefix = text[left:start].strip()
+    if not prefix.startswith(("若", "如果")) or prefix.startswith("若干"):
+        return False
+    if re.search(r"但|然而|不过|可是|却|必然|一定|[“”‘’]", prefix):
+        return False
+    # Multiple premises may contain commas. A new clause after 则 is
+    # deliberately outside the scope of this heuristic.
+    parts = re.split(r"[,，]\s*则", prefix)
+    if len(parts) != 2:
+        return False
+    premise, conclusion = parts
+    return bool(re.fullmatch(r"(?:若|如果)\s*[^,，\s].*", premise)) and not re.search(r"[,，]", conclusion)
+
+
 def _is_nondetermined_certainty(text: str, start: int) -> bool:
     """Match only a direct, same-clause non-judgment of this occurrence."""
 
@@ -270,6 +285,8 @@ def _is_nondetermined_certainty(text: str, start: int) -> bool:
 
 
 def _suggestion(term: str, category: str = "ENGINEERING_PROMISE") -> str:
+    if term == "必然" and category == "MANUAL_REVIEW":
+        return "核对前提是否足以推出结论，检查推导与边界反例。成立时保留结论的强度。"
     if category == "LABEL_OR_SCHEMA":
         return "这是表头或字段标签，不是正文中的事实主张；不应作为工程承诺审计。"
     if category == "QUESTION_OR_QUOTE":
@@ -424,6 +441,10 @@ def audit_line(line: str, line_number: int, relative_file: str) -> list[Issue]:
         if term == "显著提升" and EVIDENCE_RE.search(sentence):
             continue
         high_confidence = _high_confidence(term, claim_context)
+        if term == "必然" and _paired_conditional(prose, match.start()):
+            # A premise is present. Whether it suffices is a separate question.
+            category = "MANUAL_REVIEW"
+            high_confidence = False
         issues.append(
             Issue(
                 relative_file,

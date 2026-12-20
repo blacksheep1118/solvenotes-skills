@@ -8,6 +8,39 @@ from check_language_rigor import (
 )
 
 
+def test_explicit_premise_needs_a_proof_check() -> None:
+    for text in (
+        "先定范围。若整数为偶数，且大于二，则它必然是合数。",
+        "如果整数大于二, 则它必然是合数。",  # False, even though conditional.
+    ):
+        issue, = audit_line(text, 8, "demo.md")
+        assert issue.category == "MANUAL_REVIEW" and not issue.high_confidence
+        assert "前提" in issue.suggestion
+
+
+def test_first_premise_does_not_hide_a_new_assertion() -> None:
+    for ending in ("，但服务必然成功", "，服务必然成功", "然而服务必然成功", "且服务必然成功"):
+        text = "若整数为偶数，且大于二，则它必然是合数" + ending + "。"
+        first, second = audit_line(text, 4, "demo.md")
+        assert not first.high_confidence and second.high_confidence
+        assert deduplicate_issues([first, second]) == [second]
+        assert deduplicate_issues([second, first]) == [second]
+
+
+def test_unpaired_clauses_stay_strict() -> None:
+    for text in (
+        "若干样本通过，则服务必然成功。",
+        "若尚未结束，则继续处理，服务必然成功。",
+        "若尚未结束，则先重试。服务必然成功。",
+        "若尚未结束，则先重试；服务必然成功。",
+        "若尚未结束，但服务必然成功。",
+        "若， 则服务必然成功。",
+        "则服务必然成功。",
+    ):
+        issue, = audit_line(text, 5, "demo.md")
+        assert issue.high_confidence, text
+
+
 def test_unqualified_absolute_claim_is_reported() -> None:
     issues = audit_line("BatchNorm解决梯度消失。", 1, "demo.md")
     assert [issue.term for issue in issues] == ["解决"]

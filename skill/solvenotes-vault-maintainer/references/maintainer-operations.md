@@ -173,3 +173,11 @@ The maintenance gate must check, as applicable:
 Checks should report context and confidence. A checker may fail on a confirmed
 structural violation, but it must not rewrite a note or classify every mention
 of a word such as “保证” or “解决” as a factual error.
+
+Check each condition against the conclusion it governs. For example,
+`若整数为偶数，且大于二，则它必然是合数` follows by factoring out
+two. At the boundary, two itself is prime. An explicit premise can still
+be insufficient, so check the proof and try a boundary case. A later
+unconditional claim in the same sentence needs its own evidence. The
+language checker keeps the strongest finding for each repeated term in
+a sentence.
