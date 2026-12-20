@@ -4,6 +4,7 @@
 
 - [Reviewing examples in multiple languages](#reviewing-examples-in-multiple-languages)
 - [Inventory before execution](#inventory-before-execution)
+- [Reading a partial run](#reading-a-partial-run)
 - [Trust boundary](#trust-boundary)
 - [Validated direct-dependency baseline](#validated-direct-dependency-baseline)
 
@@ -78,6 +79,37 @@ verify the copies and list the directory again. Confirm all locations and
 dependencies before substituting `--reviewed-local-code` for `--list-marked`.
 Report the exact subset and counts. Only the full reviewed runtime profile
 below can establish a whole-vault runtime result.
+
+## Reading a partial run
+
+Suppose the first example checks a local array. The next checks a file
+format, then finds that an optional conversion tool is unavailable. Have
+the second example print `SKIP: converter unavailable` on its own line.
+The runner reports the block location and keeps the reason local.
+
+```text
+PASS example.md:2 requirements=python
+SKIP example.md:8 requirements=python
+python_runtime_examples marked_blocks=2 executed=1 failures=0 skipped=1
+```
+
+Only one block completed all its checks. The second process ran and exited
+normally, but one step was skipped. Count that block once under `skipped`,
+even if it printed several skip lines. Check which step was missing before
+describing the result. To verify conversion, rerun the reviewed example with
+a trusted tool and compare the converted output with an independent reference.
+
+Use a standalone uppercase `SKIP` or start a line with `SKIP:` on standard
+output or standard error. Leading spaces and tabs are allowed. The checker
+does not infer skips from general prose or detect silent early returns.
+Timeouts, excessive output and nonzero exits take priority over a skip.
+A missing declared requirement still fails preflight.
+
+By default an optional skip alone leaves the exit status at zero. For a
+reviewed subset that must have at least one example and no skipped steps,
+pass `--require-marked --reviewed-local-code --fail-on-skip` to the Python
+checker. An explicit skip then gives exit status 1 after the remaining
+examples have been checked. Both inventory modes stay read-only.
 
 ## Trust boundary
 
@@ -166,8 +198,9 @@ directory with a bounded process tree. Each block defaults to 180 seconds via
 positive numbers, and the complete-gate budget must not be smaller than the
 per-example budget. The complete budget is still an aggregate safety cutoff;
 if it expires, the outer runner reports `TIMEOUT` and may stop the checker
-before its summary line. Set either only to a reviewed value. A valid result
-includes one `PASS` line per block and ends with:
+before its summary line. Set either only to a reviewed value. A complete run
+with no reported skips or failures includes one `PASS` line per block and
+ends with the following summary.
 
 ```text
 python_runtime_examples marked_blocks=N executed=N failures=0

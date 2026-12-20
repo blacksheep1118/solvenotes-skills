@@ -373,3 +373,73 @@ def test_list_fences_requires_one_safe_relative_note(tmp_path: Path) -> None:
     except OSError:
         return  # Some Windows runners do not grant symlink privileges.
     assert runtime_examples.main([*args, "linked.md"]) == 2
+
+
+@pytest.mark.parametrize(
+    ("output", "skipped"),
+    [
+        (b"SKIP: tool unavailable", True),
+        (b"precheck\r\n  SKIP:\tnot installed\r\nnext", True),
+        (b"SKIP\n", True),
+        (b"\xff\r\tSKIP\r", True),
+        (b"", False),
+        (b"skip: example", False),
+        (b"mention SKIP: in the middle", False),
+        (b"SKIP_COUNT=1\nSKIPPED\nSKIP token", False),
+    ],
+)
+def test_explicit_skip_status(output: bytes, skipped: bool) -> None:
+    assert runtime_examples.reports_skip(output) is skipped
+
+
+@pytest.mark.parametrize("strict", [False, True])
+def test_partial_skip_is_reported_once_and_following_block_runs(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], strict: bool
+) -> None:
+    marker = "<!-- runnable: python-e2e requires=python -->\n```python\n"
+    write_note(
+        tmp_path,
+        marker
+        + "print('PASS: precheck')\nprint('SKIP: private detail')\n"
+        + "print('SKIP: second step')\n```\n"
+        + marker
+        + "print('SKIP tokenizer example')\n```\n",
+    )
+    args = ["--root", str(tmp_path), "--require-marked", "--reviewed-local-code"]
+    if strict:
+        args.append("--fail-on-skip")
+    assert runtime_examples.main(args) == int(strict)
+    output = capsys.readouterr().out
+    assert output.splitlines()[-3:] == [
+        "SKIP example.md:2 requirements=python",
+        "PASS example.md:8 requirements=python",
+        "python_runtime_examples marked_blocks=2 executed=1 failures=0 skipped=1",
+    ]
+    assert "private detail" not in output
+
+
+def test_stderr_skip_and_failed_process_have_distinct_outcomes(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    marker = "<!-- runnable: python-e2e requires=python -->\n```python\n"
+    write_note(
+        tmp_path,
+        marker
+        + "import sys\nprint('SKIP: unused', file=sys.stderr)\n```\n"
+        + marker
+        + "print('SKIP: earlier step')\nraise SystemExit(3)\n```\n",
+    )
+    args = ["--root", str(tmp_path), "--reviewed-local-code"]
+    assert runtime_examples.main(args) == 1
+    output = capsys.readouterr().out
+    assert "SKIP example.md:2 requirements=python" in output
+    assert "FAIL example.md:7: runtime exit 3" in output
+    assert "marked_blocks=2 executed=0 failures=1 skipped=1" in output
+    assert "PASS " not in output
+
+
+@pytest.mark.parametrize("mode", [[], ["--list-marked"], ["--list-fences", "example.md"]])
+def test_fail_on_skip_does_not_authorize_execution(tmp_path: Path, mode: list[str]) -> None:
+    with pytest.raises(SystemExit) as error:
+        runtime_examples.main(["--root", str(tmp_path), "--fail-on-skip", *mode])
+    assert error.value.code == 2

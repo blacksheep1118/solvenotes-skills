@@ -4,6 +4,8 @@ All notable changes to this repository are documented here.
 
 ## Unreleased
 
+- Report explicit skips in reviewed Python examples separately from completed blocks. Add `--fail-on-skip` for checks that need every step.
+
 - Recognize multimodal placeholder tokens in the Solvenotes study check. Keep nearby draft warnings and demonstrate when equal token IDs can represent different inputs.
 
 - Distinguish redaction placeholders from unfinished prose in the Solvenotes study check. Show how to trace a span back through a replacement.

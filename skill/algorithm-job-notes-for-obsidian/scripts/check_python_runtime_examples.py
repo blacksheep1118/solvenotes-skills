@@ -326,6 +326,15 @@ def diagnostic_tail(payload: bytes, limit: int = 3000) -> str:
     return payload.decode("utf-8", errors="replace").strip()[-limit:]
 
 
+def reports_skip(payload: bytes) -> bool:
+    """Recognize an explicit status line without decoding or echoing the reason."""
+    for raw in payload.splitlines():
+        line = raw.strip(b" \t")
+        if line == b"SKIP" or line.startswith(b"SKIP:"):
+            return True
+    return False
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, required=True, help="notes vault root")
@@ -334,6 +343,11 @@ def main(argv: list[str] | None = None) -> int:
         "--require-marked",
         action="store_true",
         help="fail when the vault contains no explicit python-e2e blocks",
+    )
+    parser.add_argument(
+        "--fail-on-skip",
+        action="store_true",
+        help="return a nonzero status if a reviewed example reports SKIP or SKIP:",
     )
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument(
@@ -353,6 +367,8 @@ def main(argv: list[str] | None = None) -> int:
         help="confirm that every marked block was manually reviewed and is trusted",
     )
     args = parser.parse_args(argv)
+    if args.fail_on_skip and not args.reviewed_local_code:
+        parser.error("--fail-on-skip requires --reviewed-local-code")
     if args.list_fences is not None:
         if args.require_marked:
             parser.error("--require-marked is for the Python marker check")
@@ -421,6 +437,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"python_runtime_dependency name={name} version={version}")
 
     executed = 0
+    skipped = 0
     if not failures:
         with tempfile.TemporaryDirectory(prefix="solvenotes-python-e2e-") as temporary:
             root = Path(temporary)
@@ -447,6 +464,10 @@ def main(argv: list[str] | None = None) -> int:
                     detail = diagnostic_tail(result.stderr or result.stdout)
                     failures.append(f"{label}: runtime exit {result.returncode}\n{detail}")
                     continue
+                if reports_skip(result.stdout) or reports_skip(result.stderr):
+                    skipped += 1
+                    print(f"SKIP {label} requirements={','.join(requirements)}")
+                    continue
                 executed += 1
                 print(
                     f"PASS {label} requirements={','.join(requirements)}"
@@ -455,10 +476,11 @@ def main(argv: list[str] | None = None) -> int:
     print(
         "python_runtime_examples "
         f"marked_blocks={len(discovered)} executed={executed} failures={len(failures)}"
+        + (f" skipped={skipped}" if skipped else "")
     )
     for failure in failures:
         print(f"FAIL {failure}")
-    return 1 if failures else 0
+    return 1 if failures or (args.fail_on_skip and skipped) else 0
 
 
 if __name__ == "__main__":
