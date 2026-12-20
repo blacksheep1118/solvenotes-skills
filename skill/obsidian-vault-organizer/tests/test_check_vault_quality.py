@@ -358,11 +358,41 @@ def test_padding_samples_preserve_other_warnings(tmp_path: Path, sentence: str, 
     assert ("strict_study_residue" in issue_kinds(issues)) is flagged
 
 
-def test_custom_pattern_can_still_flag_padding_samples(tmp_path: Path):
+@pytest.mark.parametrize(
+    ("sentence", "flagged"),
+    [
+        ("视频占位词元对应不同的帧序列。", False),
+        ("图片占位词元编号相等，仍要核对视觉特征。", False),
+        ("核对图像占位符的词元编号。", False),
+        ("比较音频占位 token 与转写文本。", False),
+        ("图像占位Token 与图片占位词元能否对齐？", False),
+        ("图像占位词元，屏蔽占位样本后核对 `f(x)` 的参数占位符。", False),
+        ("图像占位词元已说明，结尾还在占位。", True),
+        ("| 图先占位 | 视频占位词元的数量 |", True),
+        ("图像占位词元不能替代特征。图注只是占位符。", True),
+        ("图片占位词元，正文还有套话。", True),
+        ("图像占位，等排版。", True),
+        ("图片占位符", True),
+        ("先占位词元", True),
+        ("视频占位 tokenization", True),
+        ("`图像`占位词元", True),
+        ("音频占位`注`token", True),
+    ],
+)
+def test_media_tokens_preserve_other_warnings(tmp_path: Path, sentence: str, flagged: bool):
     vault = tmp_path / "vault"
-    write(vault / "note.md", "# Note\n\n计算平均值前屏蔽占位样本。\n")
+    write(vault / "note.md", f"# Note\n\n{sentence}\n")
+    issues = find_vault_issues(vault, strict_study=True, profile="solvenotes")
+    assert ("strict_study_residue" in issue_kinds(issues)) is flagged
+
+
+@pytest.mark.parametrize("term", ["占位样本", "图像占位词元"])
+def test_custom_pattern_can_still_flag_technical_terms(tmp_path: Path, term: str):
+    vault = tmp_path / "vault"
+    write(vault / "note.md", "# Note\n\n屏蔽占位样本后，检查图像占位词元的数量。\n")
     patterns = tmp_path / "patterns.txt"
-    write(patterns, "text:占位样本\n")
+    assert "strict_study_residue" not in issue_kinds(find_vault_issues(vault, profile="solvenotes"))
+    write(patterns, f"text:{term}\n")
     issues = find_vault_issues(vault, profile="solvenotes", pattern_files=[patterns])
     assert "strict_study_residue" in issue_kinds(issues)
 

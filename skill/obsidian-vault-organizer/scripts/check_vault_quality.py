@@ -43,6 +43,12 @@ PADDING_SAMPLE_RE = re.compile(
     r"|占位(?=样本(?:（sentinel）|[(]sentinel[)]|对真实(?:样本|预测)|的有效掩码))",
     re.IGNORECASE,
 )
+# A media token reserves a model input position. Do not exempt an
+# illustration left unfinished, or other markers in the same table row.
+MEDIA_TOKEN_RE = re.compile(
+    r"(?<=图像|图片|视频|音频)占位(?=词元|符的词元|[ ]?token(?![a-z0-9_]))",
+    re.IGNORECASE,
+)
 SOLVENOTES_STUDY_RE = re.compile(
     r"(待补充|占位|空话|套话|泛泛|交作业式|神谕|需要注意的是|"
     r"P\(UO\)|L\(UO\)|软件工程：风险管理复习与 RMMM|"
@@ -395,6 +401,9 @@ def profile_patterns(profile: str, pattern_files: list[Path] | None = None) -> l
 
 def mask_field_terms(line: str, masked_line: str) -> str:
     """Mask technical terms while preserving offsets for inline-code checks."""
+    if "占位" not in masked_line:
+        return masked_line
+    masked_line = MEDIA_TOKEN_RE.sub("  ", masked_line)
     if "占位样本" in masked_line:
         masked_line = PADDING_SAMPLE_RE.sub("  ", masked_line)
     if "占位符" not in masked_line:
