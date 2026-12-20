@@ -4,6 +4,8 @@ All notable changes to this repository are documented here.
 
 ## Unreleased
 
+- Distinguish tokens taking up space on a stack from unfinished text in the Solvenotes study check. Preserve other warnings on the same line and explicit user patterns.
+
 - Preserve column positions in PPTX tables, including empty cells, repeated rows and line breaks inside cells. Both readers emit numbered rows with JSON arrays, and the cleaner processes each cell independently.
 
 - Flag slides where flattening PPTX text can hide raised or lowered symbols. Both extraction backends and the pipeline manifest now identify the slide numbers.

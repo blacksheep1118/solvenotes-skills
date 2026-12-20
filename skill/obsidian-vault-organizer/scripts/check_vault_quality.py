@@ -51,6 +51,11 @@ MEDIA_TOKEN_RE = re.compile(
     r"(?<=图像|图片|视频|音频)占位(?=词元|符的词元|[ ]?token(?![a-z0-9_]))",
     re.IGNORECASE,
 )
+# In a stack trace a token can occupy a slot even if it has no value.
+# Preserve offsets and avoid masking editorial uses such as “图先占位置”.
+TOKEN_SLOT_RE = re.compile(
+    r"((?:记号|词元|运算符|分隔符|括号|栈项|空格)(?:也|仍|都|各|同样)?)占位(?=置)"
+)
 SOLVENOTES_STUDY_RE = re.compile(
     r"(待补充|占位|空话|套话|泛泛|交作业式|神谕|需要注意的是|"
     r"P\(UO\)|L\(UO\)|软件工程：风险管理复习与 RMMM|"
@@ -405,6 +410,8 @@ def mask_field_terms(line: str, masked_line: str) -> str:
     """Mask technical terms while preserving offsets for inline-code checks."""
     if "占位" not in masked_line:
         return masked_line
+    if "占位置" in masked_line:
+        masked_line = TOKEN_SLOT_RE.sub(r"\1  ", masked_line)
     masked_line = MEDIA_TOKEN_RE.sub("  ", masked_line)
     if "占位样本" in masked_line or "占位输入" in masked_line:
         masked_line = PADDING_SAMPLE_RE.sub("  ", masked_line)
