@@ -386,10 +386,40 @@ def test_media_tokens_preserve_other_warnings(tmp_path: Path, sentence: str, fla
     assert ("strict_study_residue" in issue_kinds(issues)) is flagged
 
 
-@pytest.mark.parametrize("term", ["占位样本", "图像占位词元"])
+@pytest.mark.parametrize(
+    ("sentence", "flagged"),
+    [
+        ("传入占位输入并屏蔽贡献。", False),
+        ("增加占位输入后屏蔽其损失。", False),
+        ("用掩码过滤占位输入，再统计有效行。", False),
+        ("记录占位输入的有效掩码。", False),
+        ("排除占位输入后，核对 `f(x)` 的参数占位符。", False),
+        ("屏蔽占位输入并排除占位样本。", False),
+        ("增加占位样本，再屏蔽梯度。", False),
+        ("占位输入并屏蔽贡献，结尾先占位。", True),
+        ("屏蔽占位输入，表中有套话。", True),
+        ("| 图先占位 | 占位输入的有效掩码 |", True),
+        ("屏蔽占位输入。占位输入", True),
+        ("占位输入", True),
+        ("先占位输入输出部分。", True),
+        ("占位输入并屏蔽图。", True),
+        ("占位输入|并屏蔽贡献", True),
+        ("占位输入`示例`并屏蔽贡献。", True),
+        ("`屏蔽`占位输入", True),
+    ],
+)
+def test_masked_inputs_preserve_other_warnings(tmp_path: Path, sentence: str, flagged: bool):
+    vault = tmp_path / "vault"
+    write(vault / "note.md", f"# Note\n\n{sentence}\n")
+    issues = find_vault_issues(vault, strict_study=True, profile="solvenotes")
+    assert ("strict_study_residue" in issue_kinds(issues)) is flagged
+
+
+@pytest.mark.parametrize("term", ["占位样本", "图像占位词元", "占位输入"])
 def test_custom_pattern_can_still_flag_technical_terms(tmp_path: Path, term: str):
     vault = tmp_path / "vault"
-    write(vault / "note.md", "# Note\n\n屏蔽占位样本后，检查图像占位词元的数量。\n")
+    sentence = "屏蔽占位输入。" if term == "占位输入" else "屏蔽占位样本后，检查图像占位词元的数量。"
+    write(vault / "note.md", f"# Note\n\n{sentence}\n")
     patterns = tmp_path / "patterns.txt"
     assert "strict_study_residue" not in issue_kinds(find_vault_issues(vault, profile="solvenotes"))
     write(patterns, f"text:{term}\n")

@@ -39,8 +39,10 @@ PARAMETER_TERM_RE = re.compile(
 # Mask only the two flagged characters. A second editorial marker on the
 # same line must remain visible, including one in the same table cell.
 PADDING_SAMPLE_RE = re.compile(
-    r"(?:(?<=屏蔽)|(?<=排除)|(?<=掩码过滤)|(?<=比较有无))占位(?=样本)"
-    r"|占位(?=样本(?:（sentinel）|[(]sentinel[)]|对真实(?:样本|预测)|的有效掩码))",
+    r"(?:(?<=屏蔽)|(?<=排除)|(?<=掩码过滤))占位(?=样本|输入)"
+    r"|(?<=比较有无)占位(?=样本)"
+    r"|占位(?=(?:输入|样本)(?:的有效掩码|(?:并|后|，再)屏蔽(?:其)?(?:损失|贡献|梯度)))"
+    r"|占位(?=样本(?:（sentinel）|[(]sentinel[)]|对真实(?:样本|预测)))",
     re.IGNORECASE,
 )
 # A media token reserves a model input position. Do not exempt an
@@ -404,7 +406,7 @@ def mask_field_terms(line: str, masked_line: str) -> str:
     if "占位" not in masked_line:
         return masked_line
     masked_line = MEDIA_TOKEN_RE.sub("  ", masked_line)
-    if "占位样本" in masked_line:
+    if "占位样本" in masked_line or "占位输入" in masked_line:
         masked_line = PADDING_SAMPLE_RE.sub("  ", masked_line)
     if "占位符" not in masked_line:
         return masked_line

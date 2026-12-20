@@ -4,6 +4,8 @@ All notable changes to this repository are documented here.
 
 ## Unreleased
 
+- Recognize masked padding inputs in the Solvenotes study check. Keep nearby draft markers visible and illustrate the effect of padding on batch statistics.
+
 - Report explicit skips in reviewed Python examples separately from completed blocks. Add `--fail-on-skip` for checks that need every step.
 
 - Recognize multimodal placeholder tokens in the Solvenotes study check. Keep nearby draft warnings and demonstrate when equal token IDs can represent different inputs.
