@@ -231,3 +231,72 @@ def test_main_requires_explicit_review_confirmation(
     output = capsys.readouterr().out
     assert "requires explicit --reviewed-local-code confirmation" in output
     assert "executed=0" in output
+
+
+def test_inventory_never_probes_or_executes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def unexpected(*_args, **_kwargs):
+        pytest.fail("inventory must not check installed packages or start subprocesses")
+
+    monkeypatch.setattr(runtime_examples, "probe_requirement", unexpected)
+    monkeypatch.setattr(runtime_examples, "run_capture", unexpected)
+    marked = (
+        "<!-- runnable: python-e2e requires=python,java17,torch -->\n"
+        "```python\nraise RuntimeError('review by hand')\n```\n"
+    )
+    write_note(tmp_path, "```python\nthis is invalid prose!\n```\n" + marked + marked)
+    templates = tmp_path / ".obsidian" / "templates"
+    templates.mkdir(parents=True)
+    write_note(templates, marked)
+    args = ["--root", str(tmp_path), "--list-marked", "--require-marked"]
+    assert runtime_examples.main(args) == 0
+    assert capsys.readouterr().out.splitlines() == [
+        "REVIEW example.md:5 requirements=python,java17,torch",
+        "REVIEW example.md:9 requirements=python,java17,torch",
+        "python_runtime_inventory marked_blocks=2 executed=0 failures=0",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("body", "message"),
+    [
+        ("```python\npass\n```\n", "no explicitly marked"),
+        ("<!-- runnable: python-e2e -->\n", "invalid python-e2e marker"),
+        (
+            "<!-- runnable: python-e2e requires=python,python -->\n```py\npass\n```\n",
+            "duplicate runtime requirement",
+        ),
+        (
+            "<!-- runnable: python-e2e requires=unknown -->\n```py\npass\n```\n",
+            "unknown runtime requirement: unknown",
+        ),
+        (
+            "<!-- runnable: python-e2e requires=python -->\n```py\nif\n```\n",
+            "invalid syntax",
+        ),
+        (
+            "<!-- runnable: python-e2e requires=python -->\n```py\nreturn 2\n```\n",
+            "outside function",
+        ),
+    ],
+)
+def test_inventory_reports_invalid_inputs(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], body: str, message: str
+) -> None:
+    write_note(tmp_path, body)
+    args = ["--root", str(tmp_path), "--list-marked", "--require-marked"]
+    assert runtime_examples.main(args) == 1
+    output = capsys.readouterr().out
+    assert message in output
+    assert "python_runtime_inventory" in output
+    assert "executed=0" in output and "PASS " not in output
+
+
+def test_inventory_rejects_execution_and_missing_directories(tmp_path: Path) -> None:
+    args = ["--list-marked", "--root", str(tmp_path)]
+    with pytest.raises(SystemExit) as conflict:
+        runtime_examples.main([*args, "--reviewed-local-code"])
+    with pytest.raises(SystemExit) as missing:
+        runtime_examples.main([*args[:-1], str(tmp_path / "missing")])
+    assert conflict.value.code == missing.value.code == 2

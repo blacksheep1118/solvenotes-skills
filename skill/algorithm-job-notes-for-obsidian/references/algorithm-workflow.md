@@ -6,6 +6,7 @@ Read for route migration, a learning-plan rewrite, or runnable example validatio
 
 - [Direction-Cleanup Workflow](#direction-cleanup-workflow)
 - [Learning Quality Contract](#learning-quality-contract)
+- [Reviewing numerical examples](#reviewing-numerical-examples)
 - [Validate before finishing](#validate-before-finishing)
 
 ## Direction-Cleanup Workflow
@@ -59,6 +60,41 @@ metrics, ablation, seeds, bad cases, training/inference cost, deployment,
 failure boundaries, and the candidate's exact contribution. A mother question
 bank should provide a 30-second answer, a two-minute answer, follow-ups, common
 mistakes, and links rather than hundreds of shallow definitions.
+## Reviewing numerical examples
+
+Start with one decision the learner can make by hand. Define the input
+units, shapes, legal values and expected result. Keep the original slide
+wording and page next to a different implementation convention. Point to
+the version or source lines and give one case where the answers differ.
+
+- **Choose a reference calculation.** For two real vectors of length two,
+  list their elementwise products before summing. A column of shape `(2, 1)`
+  times a row of shape `(2,)` can silently produce four products. Check shape
+  as well as values. Repeat with unequal lengths to expose a swapped axis.
+- **Make a wrong rule fail.** A cost of 1 per false alarm and 4 per miss
+  gives a probability threshold of 1/5 when correct actions are free.
+  Charging 1 for every review instead gives 1/4 if a review prevents the
+  loss. At probability 0.22 the two rules disagree. Record what happens at
+  equality and how a capacity limit changes the decision.
+- **Check the numerical boundary.** Squaring `1e-200` in binary64 can give
+  zero. Compare the length with a higher-precision reference and check
+  positivity before applying a relative tolerance. For a residual expected
+  to be zero after cancellation, justify an absolute error bound from the
+  operands and test signs on both sides. Preserve the failed input and
+  rerun the same case after a fix.
+- **Audit time and aggregation.** An event at time 3 that becomes visible
+  at 7 cannot inform a decision at 5. Check both feature and label
+  availability. For a ranking, specify the candidate set, gain function,
+  treatment of ties and empty queries. An item of grade 2 contributes 2
+  with a linear gain and 3 with an exponential gain of `2**grade - 1`.
+  Recompute the ideal ranking using the same convention.
+
+When training is out of scope, check algebra, dimensions, fixed scores,
+counterexamples and source code. Keep fitting, optimizer steps, centroid
+updates and similar operations out of tests, including toy runs. See the
+[static inventory](python-runtime-validation.md#inventory-before-execution)
+for reviewing a page that mixes arithmetic with model updates.
+
 ## Validate before finishing
 
 Run the local commands appropriate to the repositories in scope. For the

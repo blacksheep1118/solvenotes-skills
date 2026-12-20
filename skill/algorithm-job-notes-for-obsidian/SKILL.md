@@ -97,12 +97,12 @@ Before editing, separate facts, local conventions, and assumptions:
 - Mark a code block as runnable only when it is self-contained, has its
   dependencies stated, and has been run or compiled. Do not extract and run
   every unknown Markdown fence.
-- Dependency-backed Python examples use the exact `python-e2e` marker and the
-  explicit runtime gate; ordinary Python fences remain syntax-only. When such
-  execution is in scope, read
-  [references/python-runtime-validation.md](references/python-runtime-validation.md)
-  before running anything. Missing dependencies are a failure of that explicit
-  gate, not a passing skip.
+- Read [Python validation](references/python-runtime-validation.md) before
+  checking `python-e2e` examples. Use `--list-marked` to locate them without
+  execution or dependency checks. Only run reviewed examples within the
+  requested scope. If training is excluded, keep fitting and parameter
+  updates out of every check. Ordinary Python fences remain syntax-only.
+  Report missing dependencies as failures of the explicit runtime gate.
 - Keep technical mentions of RL, multimodal, GNN, advertising, medicine, or
   time-series when they are part of a course, paper, project, or application;
   the prohibition concerns top-level job classification, not vocabulary.
@@ -134,7 +134,7 @@ skill mirror changed when only the source repository was edited.
 
 ## Validate before finishing
 
-Run the selected collection's link and quality checks. Use `scripts/check_algorithm_job_vault.py` when the collection follows the bundled `算法岗学习笔记` layout; other layouts need equivalent scoped checks, not a forced directory rename. Compile only reviewed blocks with `<!-- runnable: cpp17 -->`. Ordinary Python fences remain syntax-only; use `references/python-runtime-validation.md` only when `python-e2e` execution is requested.
+Run the selected collection's link and quality checks. Use `scripts/check_algorithm_job_vault.py` when the collection follows the bundled `算法岗学习笔记` layout; other layouts need equivalent scoped checks, not a forced directory rename. Compile only reviewed blocks with `<!-- runnable: cpp17 -->`. Ordinary Python fences remain syntax-only. For numerical teaching examples, use the [worked checks](references/algorithm-workflow.md#reviewing-numerical-examples).
 
 Read `references/algorithm-workflow.md` for source-repository tests and Solvenotes gates. Keep the tested scope explicit: route scan, compiled examples, optional runtime, and semantic review establish different things.
 
@@ -170,7 +170,8 @@ Read `references/algorithm-workflow.md` for source-repository tests and Solvenot
   never executed. Its synchronized `scripts/run_with_timeout.py` helper kills
   the complete compiler/example process tree on timeout.
 - `scripts/check_python_runtime_examples.py` and
-  `references/python-runtime-validation.md`: execute only reviewed
+  `references/python-runtime-validation.md`: list marked blocks without
+  execution, or run only reviewed
   `python-e2e` blocks in isolated temporary working directories, with declared
   dependency and Java checks, bounded process trees, and hard failure on
   missing runtime coverage.

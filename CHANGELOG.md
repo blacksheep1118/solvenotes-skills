@@ -4,6 +4,8 @@ All notable changes to this repository are documented here.
 
 ## Unreleased
 
+- Added `--list-marked` for a static inventory of Python examples without runtime probes or execution. Documented fixed-input checks for numerical claims and ways to review examples when training is outside scope.
+
 - Explain how to verify editable spreadsheet examples from the published formulas, including input boundaries, fill ranges, cached values and independent checks.
 
 - Document a temporary LibreOffice font fallback for missing characters, a worked comparison of element and byte offsets, and checks for links that open the wrong section of a paper.

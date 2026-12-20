@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run only explicitly marked, dependency-backed Python note examples."""
+"""Inspect explicitly marked Python note examples or run them after review."""
 
 from __future__ import annotations
 
@@ -275,12 +275,20 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="fail when the vault contains no explicit python-e2e blocks",
     )
-    parser.add_argument(
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument(
+        "--list-marked",
+        action="store_true",
+        help="list marked locations and check syntax and requirement names without probes or execution",
+    )
+    mode.add_argument(
         "--reviewed-local-code",
         action="store_true",
         help="confirm that every marked block was manually reviewed and is trusted",
     )
     args = parser.parse_args(argv)
+    if not args.root.is_dir():
+        parser.error("--root must be an existing directory")
 
     discovered: list[tuple[Path, int, str, tuple[str, ...]]] = []
     failures: list[str] = []
@@ -289,26 +297,44 @@ def main(argv: list[str] | None = None) -> int:
             continue
         text = path.read_text(encoding="utf-8")
         label = path.relative_to(args.root)
-        for line, issue in marker_issues(text):
+        issues, blocks = parse_runtime_markdown(text)
+        for line, issue in issues:
             failures.append(f"{label}:{line}: {issue}")
-        for line, code, requirements in marked_blocks(text):
+        for line, code, requirements in blocks:
             discovered.append((path, line, code, requirements))
 
     if args.require_marked and not discovered:
         failures.append("no explicitly marked python-e2e blocks found")
-    if discovered and not args.reviewed_local_code:
+    if discovered and not args.list_marked and not args.reviewed_local_code:
         failures.append(
             "marked runtime execution requires explicit --reviewed-local-code confirmation"
         )
 
     for path, line, code, requirements in discovered:
         label = f"{path.relative_to(args.root)}:{line}"
+        if args.list_marked:
+            print(f"REVIEW {label} requirements={','.join(requirements)}")
+            for name in sorted(set(requirements).difference(REQUIREMENTS)):
+                failures.append(f"{label}: unknown runtime requirement: {name}")
         if len(requirements) != len(set(requirements)):
             failures.append(f"{label}: duplicate runtime requirement")
         try:
-            ast.parse(code, filename=label, type_comments=True)
+            tree = ast.parse(code, filename=label, type_comments=True)
+            # Parsing alone accepts statements such as a module-level return.
+            compile(tree, label, "exec", dont_inherit=True)
         except SyntaxError as error:
             failures.append(f"{label}: {error.msg} (line {error.lineno})")
+        except (ValueError, OverflowError) as error:
+            failures.append(f"{label}: {error}")
+
+    if args.list_marked:
+        print(
+            "python_runtime_inventory "
+            f"marked_blocks={len(discovered)} executed=0 failures={len(failures)}"
+        )
+        for failure in failures:
+            print(f"FAIL {failure}")
+        return 1 if failures else 0
 
     required_names = sorted(
         {name for _path, _line, _code, requirements in discovered for name in requirements}

@@ -2,13 +2,43 @@
 
 ## Contents
 
+- [Inventory before execution](#inventory-before-execution)
 - [Trust boundary](#trust-boundary)
 - [Validated direct-dependency baseline](#validated-direct-dependency-baseline)
 
-Use this mode only when the user asks to execute dependency-backed Python
+Use the execution mode only when the user asks to execute dependency-backed Python
 examples or to close a previously reported runtime gap. It is deliberately
 separate from root `pytest`, `scripts/validate_all.py`, and `vault-full` so the
 public Skill CI remains small, offline, and self-contained.
+
+## Inventory before execution
+
+For static review, set `SKILL_ROOT` to the directory containing `SKILL.md`.
+The following command only reads Markdown and checks marked examples.
+It does not run note code, probe installed packages or start Java.
+
+```bash
+python3 "$SKILL_ROOT/scripts/check_python_runtime_examples.py" \
+  --root /absolute/path/to/notes --list-marked --require-marked
+```
+
+Each `REVIEW` line identifies the opening fence and declared requirements.
+The checker validates markers, known requirement names and Python syntax
+with the current interpreter. `--require-marked` makes an empty inventory
+fail. A clean inventory ends with
+`python_runtime_inventory marked_blocks=N executed=0 failures=0`.
+This leaves dependency versions, behavior, resource use and permission to
+execute unverified. The list cannot distinguish arithmetic from training.
+
+Read each block and its callees before choosing any execution. Check for
+parameter updates even in a plain Python loop. If a page mixes allowed
+checks with excluded work, keep that page static. Check the mathematics
+separately using fixed inputs. For an authorized subset of complete pages,
+copy only the reviewed, unchanged pages into a fresh temporary directory,
+verify the copies and list the directory again. Confirm all locations and
+dependencies before substituting `--reviewed-local-code` for `--list-marked`.
+Report the exact subset and counts. Only the full reviewed runtime profile
+below can establish a whole-vault runtime result.
 
 ## Trust boundary
 
@@ -67,7 +97,8 @@ packages.
 This file pins the direct packages exercised by the marked examples; it is not
 a hash-locked transitive dependency lockfile. Preserve the validated
 interpreter/platform details in the test report, run `python -m pip check`, and
-rerun both marked examples after any fresh resolution or platform change.
+rerun the authorized marked examples after a fresh resolution or platform change.
+Report any exclusions when describing the result.
 
 Run from the Skills source repository:
 
