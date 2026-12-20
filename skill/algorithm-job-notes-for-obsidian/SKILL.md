@@ -121,6 +121,12 @@ Apply the closed taxonomy to the algorithm-job system. A request to explain one 
 
 Use P0 foundations, P1 direction core, and P2 extensions. For a route or interview-plan request, read `references/algorithm-workflow.md` for the 4/8/12-week and interview countdown plans, DSA/C++17 contract, ML/DL numerical and shape reasoning, project evidence, and layered interview answers.
 
+If the paper, slides and code use different conventions, look for a case
+where the choice changes the result. For equivalent formulas, show what
+stays the same. See [paired examples](references/algorithm-workflow.md#comparing-conventions).
+A marker on an existing example identifies it for review. If the body
+changed, prior execution evidence only covers the previous version.
+
 Make progress measurable through working examples, correct boundary cases, project evidence, and redo results. Match the plan to the user's available time and current level; keep one authoritative explanation for shared concepts.
 
 ## Output Contract

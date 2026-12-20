@@ -7,6 +7,7 @@ Read for route migration, a learning-plan rewrite, or runnable example validatio
 - [Direction-Cleanup Workflow](#direction-cleanup-workflow)
 - [Learning Quality Contract](#learning-quality-contract)
 - [Reviewing numerical examples](#reviewing-numerical-examples)
+  - [Comparing conventions](#comparing-conventions)
   - [Checking what the data can establish](#checking-what-the-data-can-establish)
 - [Validate before finishing](#validate-before-finishing)
 
@@ -95,6 +96,45 @@ counterexamples and source code. Keep fitting, optimizer steps, centroid
 updates and similar operations out of tests, including toy runs. See the
 [static inventory](python-runtime-validation.md#inventory-before-execution)
 for reviewing a page that mixes arithmetic with model updates.
+
+### Comparing conventions
+
+Ask for a prediction before doing the calculation. Try a change that
+preserves the decision and another that could reverse it. Keep the
+original formula and identify the variable in the implementation that
+plays each role. Choose a comparison relevant to the lesson.
+
+- **Convert both sides.** The constraints `2x <= 6` and `2e-12 x <= 6e-12`
+  have the same feasible set in exact arithmetic. At `x = 4` the second
+  residual is only `2e-12`, so a fixed absolute tolerance of `1e-9` can
+  accept a violation of a whole unit of `x`. Check feasibility in the
+  original units before interpreting a solver status. Scaling only the
+  left side changes the problem.
+- **Count completed observations.** A score uses the observed mean plus
+  `sqrt(log(n) / count)` with a natural logarithm. After five trials, one
+  action has one success in two attempts and another has two in three.
+  At `n = 5` the scores are about 1.397 and 1.399. At `n = 6` they are 1.447
+  and 1.439. The winner changes. Check whether `n` counts completed trials
+  or names the upcoming round. If feedback arrives late, also specify
+  which attempts have outcomes.
+- **Sum the paths to the recorded action.** Suppose three choices have
+  probabilities 0.5, 0.3 and 0.2. If the third always falls back to the
+  first, the first is delivered with probability 0.7. Removing the third
+  before drawing and renormalizing gives 0.625. For a fixed outcome of
+  one and a target that always chooses the first, a matching row contributes
+  `1 / 0.7` or `1 / 0.625` to the importance-weighted sum. State which event
+  the outcome describes.
+- **Read the returned quantity.** If the largest marginal probabilities
+  at two positions are 0.8 and 0.7, choosing the most probable label
+  at each position gives 1.5 correct labels in expectation. A log
+  probability of a discrete sequence cannot exceed zero. Check the return
+  expression for each decoder and use the range to catch a misleading
+  variable name. To compare paths, compute their joint scores under the
+  same model.
+
+Use fixed inputs for these checks. State the declared convention, the
+result under each interpretation and what evidence could distinguish
+them. If rounding hides the change of winner, keep more digits.
 
 ### Checking what the data can establish
 
