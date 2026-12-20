@@ -513,3 +513,83 @@ def test_partial_slide_relationships_keep_every_part_once(tmp_path: Path, missin
     assert "## Slide 1: Chart and caption" in result.markdown
     assert "## Slide 2: Only text" in result.markdown
     assert result.metafile_slides == (1,)
+
+
+def make_baseline_deck(path: Path) -> None:
+    from pptx import Presentation
+    from pptx.util import Inches
+
+    deck = Presentation()
+    for name, shifted in [("Power", "30000"), ("Plain", "0"), ("Index", "-25000")]:
+        slide = deck.slides.add_slide(deck.slide_layouts[6])
+        group = slide.shapes.add_group_shape()
+        text = group.shapes.add_textbox(0, 0, Inches(3), Inches(1)).text_frame
+        text.text = name
+        for _ in range(2):
+            line = text.add_paragraph()
+            line.add_run().text = "4"
+            digit = line.add_run()
+            digit.text = "2"
+            digit._r.get_or_add_rPr().set("baseline", shifted)
+    # Put the first part last, without changing the underlying slide filenames.
+    ids = deck.slides._sldIdLst
+    ids.append(ids[0])
+    deck.save(path)
+
+
+@pytest.mark.parametrize("mode", ["python", "zip"])
+def test_baseline_warning_follows_order_and_keeps_text(tmp_path: Path, mode):
+    path = tmp_path / "runs.pptx"
+    make_baseline_deck(path)
+    result = (
+        extract_pptx_with_zip_result(path, include_slide_title=False)
+        if mode == "zip"
+        else extract_pptx_result(path, include_slide_title=False, include_media_placeholders=False)
+    )
+    assert result.baseline_slides == (2, 3)
+    assert result.markdown.count("Raised or lowered text on slides 2, 3.") == 1
+    assert result.markdown.index("Plain") < result.markdown.index("Index") < result.markdown.index("Power")
+    assert result.markdown.count("- 42\n") == 6
+    assert result.partial == (mode == "zip")
+    assert result.blank_slides == result.media_objects == 0
+
+
+@pytest.mark.parametrize(
+    "default,run,content,expected",
+    [
+        ("0", "", "42", False),
+        ("0", 'baseline="-15.5%"', "i", True),
+        ("20000", "", "2", True),
+        ("25000", 'baseline="-0.0%"', "2", False),
+        ("-15000", 'baseline="0"', "2", False),
+        ("30000", "", "  ", False),
+        ("0", 'baseline="n/a"', "42", False),
+    ],
+)
+def test_baseline_field_override_and_unused_properties(tmp_path, default, run, content, expected):
+    path = tmp_path / "field.pptx"
+    write_required_package(path)
+    slide = (
+        f'<p:sld xmlns:p="{extractor.NS["p"]}" xmlns:a="{extractor.NS["a"]}">'
+        '<p:graphicFrame><a:tbl><a:tr><a:tc><a:txBody><a:p>'
+        f'<a:pPr><a:defRPr baseline="{default}"/></a:pPr>'
+        f'<a:fld><a:rPr {run}/><a:t>{content}</a:t></a:fld>'
+        '<a:endParaRPr baseline="25000"/></a:p></a:txBody></a:tc></a:tr></a:tbl></p:graphicFrame></p:sld>'
+    )
+    with ZipFile(path, "a") as archive:
+        archive.writestr("ppt/slides/slide7.xml", slide)
+    result = extract_pptx_with_zip_result(path)
+    assert result.baseline_slides == ((1,) if expected else ())
+    assert ("Raised or lowered text" in result.markdown) is expected
+
+
+def test_pipeline_records_shifted_text_without_media(tmp_path: Path):
+    from scripts.ppt_to_obsidian_pipeline import PipelineConfig, run
+
+    path = tmp_path / "digits.pptx"
+    make_baseline_deck(path)
+    out = tmp_path / "out"
+    run(PipelineConfig(source=path, output_dir=out))
+    manifest = (out / "pipeline_manifest.md").read_text(encoding="utf-8")
+    assert "Raised or lowered text on slides 2, 3." in manifest
+    assert "exponents and indices" in manifest

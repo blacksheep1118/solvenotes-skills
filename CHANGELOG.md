@@ -4,6 +4,8 @@ All notable changes to this repository are documented here.
 
 ## Unreleased
 
+- Flag slides where flattening PPTX text can hide raised or lowered symbols. Both extraction backends and the pipeline manifest now identify the slide numbers.
+
 - Check direction columns and priority cells in coverage matrices. Explain how a topic can have a different priority for a specific task.
 
 - Recognize masked padding inputs in the Solvenotes study check. Keep nearby draft markers visible and illustrate the effect of padding on batch statistics.
