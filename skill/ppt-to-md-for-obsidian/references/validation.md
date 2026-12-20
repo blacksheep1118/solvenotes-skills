@@ -136,7 +136,33 @@ Use a fresh `-env:UserInstallation=file:///...` profile inside that task directo
 so a prior conversion's cached fallback fonts are not reused. Keep the source
 slides and global font configuration unchanged.
 
-Reconvert and reopen the affected rendered pages. Check for clipping and changed
+Some headless LibreOffice builds still omit characters after Fontconfig
+changes. On macOS or Linux, try a second conversion with a separate profile
+and output directory. For example, let `work` be an existing absolute task
+directory, `font` an absolute path to an installed, readable font covering the
+missing characters, and `deck` the absolute path to the source presentation.
+Use a local profile URL (encode spaces in the path, if any).
+
+```bash
+(
+  set -eu
+  test -r "$font"
+  profile=$(mktemp -d "$work/lo.XXXXXXXX")
+  mkdir -p "$profile/user/fonts" "$profile/rendered"
+  ln -s "$font" "$profile/user/fonts/$(basename "$font")"
+  url=$(python3 -c 'import pathlib,sys; print(pathlib.Path(sys.argv[1]).as_uri())' "$profile")
+  soffice "-env:UserInstallation=$url" --headless --norestore \
+    --convert-to pdf --outdir "$profile/rendered" "$deck"
+  printf 'Inspect the PDF under %s\n' "$profile/rendered"
+)
+```
+
+Keep the font link and converted files local. Compare the two outputs at the
+same scale with the source text. Enlarge small subscripts, signs and update
+rules before quoting them. Check that each table column still lines up with
+its heading. If a symbol remains unreadable, record the gap.
+
+Reopen all affected pages after conversion. Check for clipping and changed
 line breaks as well as restored glyphs: substitute fonts may change layout.
 Record the pages actually inspected and any remaining animation, notes, or
 layout limitations. Withdraw a missing-glyph limitation only after this readback;
@@ -187,6 +213,15 @@ conventions; recompute both before choosing and explicitly name the adopted
 definition. Distinguish price multiples from interval proportions and their
 reference direction. Check strict versus non-strict boundaries, initialization,
 and zero denominators instead of testing only a typical input.
+
+When a slide mixes pseudocode and executable syntax, check the declaration,
+the operand units and the target layout separately. For example, with a
+zero-based array of six-byte records, element 3 starts at byte offset 18.
+A byte-addressed instruction needs 18. An instruction whose index already
+scales by the record size needs 3. Feeding it 18 gives offset 108. Compare
+the computed offsets without performing a potentially invalid access. Keep
+the slide's convention, show the target's convention alongside it, and name
+the data type and version used for any local observation.
 
 For origin or authorship claims, distinguish invention, co-development,
 popularization, and later extensions. Check the primary publisher or author

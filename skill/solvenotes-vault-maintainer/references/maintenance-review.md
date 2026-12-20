@@ -47,6 +47,12 @@ Read before a semantic correction, content migration, or claim-level audit. Refe
   summary”) are not page identifiers. Preserve the locator and check the resolved
   page set against its explicit range or list.
 - Treat browser or search-result line numbers as tool-local lookup offsets; cite the source’s own printed/physical page, section, paragraph, or stable anchor separately rather than presenting extraction offsets as source-native lines.
+- Open cited sections in the exact edition or paper revision used. An HTML
+  page may load even if the URL fragment is absent or points to a different
+  section. Match the target id, visible heading and nearby claim. If the
+  section has moved, link to the verified destination or cite the document
+  with its section title. For a PDF, distinguish the physical page used by
+  the viewer from the printed slide number.
 - When an API formula and a fixed-version implementation disagree, trace the
   actual call path and normalization, clipping, or approximation conditions.
   Record the documented contract and implementation behavior separately;
