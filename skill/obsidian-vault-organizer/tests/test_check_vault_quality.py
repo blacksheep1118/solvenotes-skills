@@ -283,6 +283,18 @@ def test_solvenotes_profile_controls_project_specific_strict_residue(tmp_path: P
         ("函数注释中提到了占位符。", False),
         ("注释说明占位符的含义，但文末还有占位符。", True),
         ("注释中只写了占位符。", True),
+        ("把姓名替换成一个脱敏占位符，再比对原文。", False),
+        ("将敏感字段替换为占位符，检查脱敏占位符的长度。", False),
+        ("手机号换成单个占位符后，复核脱敏占位符偏移。", False),
+        ("把人名换成占位符，`read(x)` 的参数占位符对应输入。", False),
+        ("将敏感片段替换为占位符，结论仍是占位符。", True),
+        ("先占位，把姓名换成一个脱敏占位符。", True),
+        ("| 说明脱敏占位符的映射 | 图先占位 |", True),
+        ("说明脱敏占位符边界，后面还有套话。", True),
+        ("脱敏流程还留着占位符。", True),
+        ("图注替换成一个占位符。", True),
+        ("`手机号换成`占位符。", True),
+        ("脱敏占位符", True),
         ("参数占位符", True),
         ("这是占位符，需换成正式结论。", True),
         ("`read(x)` 的参数占位符对应输入，后面是套话。", True),
@@ -303,7 +315,12 @@ def test_format_fields_are_distinct_from_unfinished_notes(tmp_path: Path, senten
 
 @pytest.mark.parametrize(
     "sentence",
-    ["`str.format` 中的占位符对应哪些参数？", "`f(arg)` 使用参数占位符。"],
+    [
+        "`str.format` 中的占位符对应哪些参数？",
+        "`f(arg)` 使用参数占位符。",
+        "将姓名替换为一个脱敏占位符。",
+        "核对脱敏占位符的边界。",
+    ],
 )
 def test_custom_pattern_can_still_flag_format_fields(tmp_path: Path, sentence: str):
     vault = tmp_path / "vault"

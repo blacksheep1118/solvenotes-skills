@@ -25,6 +25,12 @@ FORMAT_FIELD_CONTEXT_RE = re.compile(r"`[^`\n]*\.format\b[^`\n]*`|格式字符�
 FIELD_SENTENCE_RE = re.compile(r"[^。！？!?；;\n]+")
 PARAMETER_EXAMPLE_RE = re.compile(r"`(?:[.\w]+\([^`\n]*\)|\?|\$\d+|:\w+|%s)`")
 COMMENT_FIELD_RE = re.compile(r"(注释(?:中|里)?(?:描述|说明|提到|标注)(?:了|的)?)占位符")
+# Match the individual marker only in a redaction operation or a description
+# of the replacement's coordinates. Keep other warnings in the same clause.
+REDACTION_FIELD_RE = re.compile(
+    r"((?:人名|姓名|手机号|敏感字段|敏感片段)(?:替换[为成]|换成)(?:一个|单个)?(?:脱敏)?)占位符"
+    r"|(?<=脱敏)占位符(?=的?(?:长度|边界|偏移|跨度|映射))"
+)
 PARAMETER_TERM_RE = re.compile(
     r"(?:(?<=参数)|(?<=参数的)|(?<=形参)|(?<=实参))占位符"
     r"|占位符(?=[，,]\s*(?:要|需|应|须)?(?:换成|替换为|替换成)"
@@ -402,6 +408,7 @@ def mask_field_terms(line: str, masked_line: str) -> str:
         original = line[match.start():match.end()]
         if FORMAT_FIELD_CONTEXT_RE.search(original):
             return sentence.replace("占位符", "   ")
+        sentence = REDACTION_FIELD_RE.sub(r"\1   ", sentence)
         sentence = COMMENT_FIELD_RE.sub(r"\1   ", sentence)
         if PARAMETER_EXAMPLE_RE.search(original):
             return PARAMETER_TERM_RE.sub("   ", sentence)
