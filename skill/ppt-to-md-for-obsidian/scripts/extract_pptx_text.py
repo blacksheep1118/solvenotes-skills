@@ -19,8 +19,10 @@ from zipfile import BadZipFile, ZipFile
 import xml.etree.ElementTree as ET
 
 try:
+    from .clean_latex_from_ppt import format_table_row
     from .safe_io import InputTooLargeError, ensure_safe_input_file, read_bytes_no_follow, safe_write_text
 except ImportError:
+    from clean_latex_from_ppt import format_table_row
     from safe_io import InputTooLargeError, ensure_safe_input_file, read_bytes_no_follow, safe_write_text
 
 
@@ -246,20 +248,49 @@ def position(shape) -> tuple[int, int]:
     return top, left
 
 
-def iter_shape_text(shape):
+def _cell_text(cell) -> str:
+    a = "{" + NS["a"] + "}"
+    paragraphs = []
+    for paragraph in cell.iter(a + "p"):
+        parts = []
+        for node in paragraph.iter():
+            if node.tag == a + "t":
+                parts.append(node.text or "")
+            elif node.tag == a + "br":
+                parts.append("\n")
+        paragraphs.append("".join(parts))
+    return "\n".join(paragraphs)
+
+
+def _table_text(table) -> str:
+    """Read the same DrawingML grid with lxml and the ZIP fallback."""
+    rows = [
+        [_cell_text(cell) for cell in row.findall("a:tc", NS)]
+        for row in table.findall("a:tr", NS)
+    ]
+    if not any(cell.strip() for row in rows for cell in row):
+        return ""
+    return "\n".join(
+        f"Table row {i} {format_table_row(row)}" for i, row in enumerate(rows, 1)
+    )
+
+
+def _shape_content(shape):
     if getattr(shape, "has_text_frame", False) and shape.text:
-        yield shape.text
+        yield "text", shape.text
 
     if getattr(shape, "has_table", False):
-        table = shape.table
-        for row in table.rows:
-            cells = [cell.text.strip() for cell in row.cells if cell.text.strip()]
-            if cells:
-                yield " | ".join(cells)
+        yield "table", _table_text(shape.element.find(".//a:tbl", NS))
 
     if getattr(shape, "shapes", None):
         for subshape in shape.shapes:
-            yield from iter_shape_text(subshape)
+            yield from _shape_content(subshape)
+
+
+def iter_shape_text(shape):
+    for _, text in _shape_content(shape):
+        if text:
+            yield text
 
 
 def shape_type_name(shape) -> str:
@@ -277,11 +308,11 @@ def shape_type_name(shape) -> str:
 def iter_shape_records(shape, include_media_placeholders: bool = True):
     top, left = position(shape)
     emitted_text = False
-    for text in iter_shape_text(shape):
+    for kind, text in _shape_content(shape):
         text = text.strip()
         if text:
             emitted_text = True
-            yield ShapeRecord(top=top, left=left, text=text, kind="text")
+            yield ShapeRecord(top=top, left=left, text=text, kind=kind)
 
     if emitted_text or not include_media_placeholders:
         return
@@ -319,7 +350,9 @@ def extract_notes(slide):
 
 
 def xml_shape_position(shape: ET.Element) -> tuple[int, int]:
-    off = shape.find(".//a:xfrm/a:off", NS)
+    off = shape.find("p:xfrm/a:off", NS)
+    if off is None:
+        off = shape.find(".//a:xfrm/a:off", NS)
     if off is None:
         return 0, 0
     return int(off.attrib.get("y", "0") or 0), int(off.attrib.get("x", "0") or 0)
@@ -391,15 +424,18 @@ def _extract_pptx_with_zip_payload(
             records = []
             seen = set()
             for shape in root.findall(".//p:sp", NS) + root.findall(".//p:graphicFrame", NS):
-                text = xml_shape_text(shape).strip()
+                table = shape.find(".//a:tbl", NS)
+                kind = "table" if table is not None else "text"
+                text = _table_text(table) if table is not None else xml_shape_text(shape).strip()
                 if not text:
                     continue
                 top, left = xml_shape_position(shape)
                 key = (text, top, left)
-                if key in seen:
-                    continue
-                records.append(ShapeRecord(top=top, left=left, text=text, kind="text"))
-                seen.add(key)
+                if kind == "text":
+                    if key in seen:
+                        continue
+                    seen.add(key)
+                records.append(ShapeRecord(top=top, left=left, text=text, kind=kind))
             records.sort(key=lambda record: (record.top, record.left))
             if not records:
                 blank_slides += 1
@@ -513,11 +549,13 @@ def extract_pptx_result(
             for shape in slide.shapes:
                 for record in iter_shape_records(shape, include_media_placeholders=include_media_placeholders):
                     key = (record.text, record.top, record.left)
-                    if key not in seen:
-                        records.append(record)
+                    if record.kind != "table":
+                        if key in seen:
+                            continue
                         seen.add(key)
+                    records.append(record)
             records.sort(key=lambda record: (record.top, record.left))
-            if not any(record.kind == "text" for record in records):
+            if not any(record.kind in {"text", "table"} for record in records):
                 blank_slides += 1
             media_objects += sum(shape_media_count(shape) for shape in slide.shapes)
 

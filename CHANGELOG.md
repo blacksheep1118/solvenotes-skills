@@ -4,6 +4,8 @@ All notable changes to this repository are documented here.
 
 ## Unreleased
 
+- Preserve column positions in PPTX tables, including empty cells, repeated rows and line breaks inside cells. Both readers emit numbered rows with JSON arrays, and the cleaner processes each cell independently.
+
 - Flag slides where flattening PPTX text can hide raised or lowered symbols. Both extraction backends and the pipeline manifest now identify the slide numbers.
 
 - Check direction columns and priority cells in coverage matrices. Explain how a topic can have a different priority for a specific task.

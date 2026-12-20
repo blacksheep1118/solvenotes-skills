@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 from pathlib import Path
 import re
 import sys
@@ -58,7 +59,32 @@ def line_looks_math(line: str) -> bool:
     return any(marker in line for marker in math_markers)
 
 
+def format_table_row(cells: list[str]) -> str:
+    """Keep exactly one line per physical row, even with Unicode line breaks."""
+    data = json.dumps(cells, ensure_ascii=False)
+    return data.replace("\x85", r"\u0085").replace("\u2028", r"\u2028").replace("\u2029", r"\u2029")
+
+
 def clean_line(line: str, unicode_math: bool) -> str:
+    # Cleaning serialized escapes as plain text can corrupt a formula or the JSON.
+    match = re.fullmatch(r"(- Table row [0-9]+ )(\[.*\])", line)
+    if match:
+        try:
+            cells = json.loads(match[2])
+        except (ValueError, RecursionError):
+            cells = None
+        if isinstance(cells, list) and all(isinstance(cell, str) for cell in cells):
+            if any(re.search(r"[\ud800-\udfff]", cell) for cell in cells):
+                return line
+            cleaned = [
+                "\n".join(_clean_text_line(part, unicode_math) for part in cell.split("\n"))
+                for cell in cells
+            ]
+            return match[1] + format_table_row(cleaned)
+    return _clean_text_line(line, unicode_math)
+
+
+def _clean_text_line(line: str, unicode_math: bool) -> str:
     line = unicodedata.normalize("NFKC", line)
     line = ZERO_WIDTH_RE.sub("", line)
     line = CONTROL_RE.sub("", line)

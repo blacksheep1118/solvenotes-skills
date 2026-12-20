@@ -593,3 +593,130 @@ def test_pipeline_records_shifted_text_without_media(tmp_path: Path):
     manifest = (out / "pipeline_manifest.md").read_text(encoding="utf-8")
     assert "Raised or lowered text on slides 2, 3." in manifest
     assert "exponents and indices" in manifest
+
+
+def make_grid_deck(path: Path):
+    from pptx import Presentation
+    from pptx.util import Inches
+
+    deck = Presentation()
+    slide = deck.slides.add_slide(deck.slide_layouts[6])
+    table = slide.shapes.add_table(6, 4, 0, Inches(1), Inches(8), Inches(4)).table
+    table.cell(0, 1).text = "open"
+    table.cell(0, 2).text = "close"
+    for i in (1, 2):
+        table.cell(i, 0).text = "ready"
+        table.cell(i, 2).text = "move"
+    table.cell(4, 0).text = "one\ntwo\vthree"
+    table.cell(4, 1).text = 'a|b "c"'
+    table.cell(4, 2).text = r"\frac{1}{2}"
+    table.cell(4, 3).text = "x ≤ α"
+    table.cell(5, 1).merge(table.cell(5, 2))
+    table.cell(5, 1).text = "paired"
+    table.cell(5, 3).text = "end"
+    blank = deck.slides.add_slide(deck.slide_layouts[6])
+    blank.shapes.add_table(2, 2, 0, 0, Inches(4), Inches(2))
+    deck.save(path)
+
+
+def read_grid(markdown):
+    import json
+    import re
+
+    rows = []
+    for line in markdown.splitlines():
+        if line.startswith("- Table row "):
+            prefix, cells = re.fullmatch(r"- Table row (\d+) (.*)", line).groups()
+            assert int(prefix) == len(rows) + 1
+            rows.append(json.loads(cells))
+    return rows
+
+
+@pytest.mark.parametrize("mode", ["python", "zip"])
+def test_sparse_table_rows_survive_empty_columns_merges_and_duplicates(tmp_path, mode):
+    path = tmp_path / "grid.pptx"
+    make_grid_deck(path)
+    result = extract_pptx_with_zip_result(path) if mode == "zip" else extract_pptx_result(path)
+    assert read_grid(result.markdown) == [
+        ["", "open", "close", ""],
+        ["ready", "", "move", ""],
+        ["ready", "", "move", ""],
+        ["", "", "", ""],
+        ["one\ntwo\nthree", 'a|b "c"', r"\frac{1}{2}", "x ≤ α"],
+        ["", "paired", "", "end"],
+    ]
+    assert result.blank_slides == 1 and result.partial == (mode == "zip")
+    assert "## Slide 1\n" in result.markdown
+    assert result.markdown.count("No visible text extracted") == 1
+
+
+@pytest.mark.parametrize("mode", ["python", "zip"])
+def test_identical_tables_keep_separate_rows_and_text_title(tmp_path, mode):
+    from pptx import Presentation
+    from pptx.util import Inches
+
+    path = tmp_path / "two.pptx"
+    deck = Presentation()
+    slide = deck.slides.add_slide(deck.slide_layouts[6])
+    frames = []
+    for x in (0, 4):
+        shape = slide.shapes.add_table(1, 2, Inches(x), 0, Inches(3), Inches(1))
+        shape.table.cell(0, 1).text = "check"
+        frames.append(shape)
+    slide.shapes.add_group_shape(frames)
+    slide.shapes.add_textbox(0, Inches(2), Inches(4), Inches(1)).text = "Choices"
+    deck.save(path)
+    result = extract_pptx_with_zip_result(path) if mode == "zip" else extract_pptx_result(path)
+    assert "## Slide 1: Choices" in result.markdown
+    assert result.markdown.count('- Table row 1 ["", "check"]') == 2
+    assert result.blank_slides == 0
+
+
+@pytest.mark.parametrize("unicode_math", [True, False])
+def test_table_cleanup_respects_escaped_text(tmp_path, unicode_math):
+    from scripts.ppt_to_obsidian_pipeline import PipelineConfig, run
+
+    path = tmp_path / "grid.pptx"
+    make_grid_deck(path)
+    out = tmp_path / "out"
+    run(PipelineConfig(source=path, output_dir=out, unicode_math=unicode_math))
+    raw = read_grid((out / "raw_extracted/grid.md").read_text(encoding="utf-8"))
+    cleaned = read_grid((out / "cleaned/grid.md").read_text(encoding="utf-8"))
+    assert raw[4][3] == "x ≤ α"
+    if unicode_math:
+        raw[4][3] = r"x \le \alpha"
+    assert cleaned == raw
+
+
+def test_table_unicode_line_separators_do_not_split_rows():
+    from scripts.clean_latex_from_ppt import clean_text, format_table_row
+
+    row = ["first\u2028second", "周一\u0085周二", "first\u2029last"]
+    raw = "- Table row 1 " + format_table_row(row)
+    assert read_grid(raw) == [row]
+    assert read_grid(clean_text(raw)) == [row]
+
+
+@pytest.mark.parametrize("body", ['["unfinished"', '[2, "one"]', r'["\ud800"]'])
+def test_similar_prose_does_not_break_cleanup(body):
+    from scripts.clean_latex_from_ppt import clean_text
+
+    line = "- Table row 1 " + body
+    assert clean_text(line).encode("utf-8") == (line + "\n").encode("utf-8")
+
+
+@pytest.mark.parametrize("mode", ["python", "zip"])
+def test_positioned_table_follows_heading(tmp_path, mode):
+    from pptx import Presentation
+    from pptx.util import Inches
+
+    path = tmp_path / "caption.pptx"
+    deck = Presentation()
+    slide = deck.slides.add_slide(deck.slide_layouts[6])
+    shape = slide.shapes.add_table(1, 2, 0, Inches(2), Inches(4), Inches(1))
+    shape.table.cell(0, 0).text = "result"
+    slide.shapes.add_textbox(0, Inches(1), Inches(4), Inches(1)).text = "Caption"
+    deck.save(path)
+    result = extract_pptx_with_zip_result(path) if mode == "zip" else extract_pptx_result(path)
+    assert result.markdown.index("- Caption") < result.markdown.index("- Table row 1")
+    assert read_grid(result.markdown) == [["result", ""]]
