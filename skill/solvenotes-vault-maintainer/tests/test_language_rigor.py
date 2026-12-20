@@ -8,6 +8,64 @@ from check_language_rigor import (
 )
 
 
+def test_explicit_denials_of_a_guarantee_are_local() -> None:
+    for text in (
+        "改版后不再有按时送达的保证。",
+        "新流程不因此获得进度保证。",
+        "换用工具未由此得到成功的保证。",
+        "系统不额外保证所有任务成功。",
+    ):
+        assert classify_claim("保证", text) == "NEGATED_GUARANTEE", text
+        assert audit_line(text, 8, "demo.md") == [], text
+
+
+def test_denial_leaves_an_adjacent_promise_visible() -> None:
+    for denial in ("不保证及时送达", "没有进度保证", "不再有退款的保证", "不额外保证到达时间"):
+        promise = "服务保证所有订单成功"
+        for text in (
+            f"{denial}，但{promise}。",
+            f"{promise}，{denial}。",
+            f"{denial}然而{promise}。",
+            f"{denial}却{promise}。",
+            f"{denial}也保证所有订单成功。",
+            f"{promise}且{denial}。",
+            f"{denial}；{promise}。",
+            f"| {denial} | {promise} |",
+        ):
+            issue, = audit_line(text, 9, "demo.md")
+            assert issue.high_confidence and issue.term == "保证", text
+            assert issue.line == 9 and issue.sentence == text
+
+
+def test_guarantee_scope_keeps_conditions_quotes_and_predicates_distinct() -> None:
+    for text in (
+        "如果开启重试，服务保证所有请求成功。",
+        "如果资源充足，程序保证所有任务完成并保证所有记录保留。",
+        "哪个步骤保证所有记录入库，哪个步骤保证可以恢复？",
+        "不保证收到回执，是否就能保证所有订单成功？",
+        "不保证通过，也未保证发放结果。",
+        "如果开启重试，服务保证按时送达，但不保证免运费。",
+        "原句是“提供者保证所有订单成功，但不保证时限”。",
+        '原句是"提供者不保证时限，但保证所有订单成功"。',
+        "原句是'提供者不保证时限，但保证所有订单成功'。",
+        "`不保证退款，服务保证所有订单成功`",
+    ):
+        assert audit_line(text, 10, "demo.md") == [], text
+    for text in (
+        "不再有排队环节，服务保证所有请求成功。",
+        "服务不再有排队环节并保证所有请求成功。",
+        "工具获得成功的保证。",
+        "服务额外保证所有订单成功。",
+        "工具不保证时限，却保证所有任务成功。",
+        "原句是“工具不保证时限”，服务保证所有订单成功。",
+        '原句是"工具不保证时限"，服务保证所有订单成功。',
+    ):
+        issue, = audit_line(text, 11, "demo.md")
+        assert issue.term == "保证", text
+        if "所有" in text:
+            assert issue.high_confidence, text
+
+
 def test_explicit_premise_needs_a_proof_check() -> None:
     for text in (
         "先定范围。若整数为偶数，且大于二，则它必然是合数。",

@@ -181,6 +181,13 @@ file. If the two sentences belong in separate paragraphs, insert a real blank
 line. If the lesson discusses the literal text, use a code span or fenced
 example. Never replace escape sequences across an entire file.
 
+For example, in `不保证时限，但服务保证所有订单成功`, the denial concerns
+timing. The second clause makes a claim about every order. Ask which failures
+were covered and whether a counterexample exists. Check the displayed sentence
+in context, including adjacent lines. The checker looks for repeated uses of
+“保证” on one line and uses punctuation, table cells and contrastive words
+to separate them. It cannot infer every omitted subject or qualifier.
+
 Check each condition against the conclusion it governs. For example,
 `若整数为偶数，且大于二，则它必然是合数` follows by factoring out
 two. At the boundary, two itself is prime. An explicit premise can still

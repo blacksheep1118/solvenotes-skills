@@ -4,6 +4,8 @@ All notable changes to this repository are documented here.
 
 ## Unreleased
 
+- Check repeated Chinese guarantees separately. Keep an explicit denial from hiding a neighboring claim, with the full sentence retained for review.
+
 - Detect literal paragraph separators between Chinese sentences in study notes. Preserve escape sequences in Markdown code examples.
 
 - Add a read-only fence inventory for checking final Markdown examples against reviewed inputs, including repeated SQL blocks and notes that mix several languages.

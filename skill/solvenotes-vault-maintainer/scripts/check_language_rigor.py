@@ -117,6 +117,17 @@ COORDINATED_ITEM_CONTINUATION = re.compile(
 CERTAINTY_CLAUSE_BOUNDARY = re.compile(
     r"[，,;；。！？\n]|但是|然而|不过|可是|(?<!不)但|却"
 )
+# Keep these patterns specific to 保证. A denial of an assurance cannot
+# qualify a separate claim about another result.
+DENIED_GUARANTEE = re.compile(
+    r"(?:不(?:能|会|可|再|额外|另行|自动)?|未|无法|无)保证|"
+    r"(?:没有|并无|不再有|(?:不|未)(?:因此|由此)?(?:获得|得到))"
+    r"(?:(?!保证|但是|然而|不过|可是|但|却)[^，,;；。！？?!|\n]){0,24}"
+    r"保证(?=\s*(?:[，,;；。！？?!|]|但|然而|不过|可是|却|[也还又且并](?:不|未)?保证|$))"
+)
+GUARANTEE_BOUNDARY = re.compile(
+    rf"{CERTAINTY_CLAUSE_BOUNDARY.pattern}|[|?!]|并且|而且|[也还又且并](?=保证|不|未|没有|无)"
+)
 HEDGED_CONTEXT = re.compile(r"(?:通常|一般|可能|有助于|往往|部分|仅)")
 CONDITIONAL_CONTEXT = re.compile(
     r"(?:在[^。！？\n]{0,60}(?:条件|前提|假设|设置|场景|范围|约束|数据|参数|环境)[^。！？\n]{0,40}(?:下|中|时|内)|"
@@ -195,22 +206,26 @@ def deduplicate_issues(issues: list[Issue]) -> list[Issue]:
     return list(unique.values())
 
 
+def _sentence_bounds(text: str, start: int, end: int) -> tuple[int, int]:
+    left = max(text.rfind(mark, 0, start) for mark in "。！？\n") + 1
+    stops = (text.find(mark, end) for mark in "。！？\n")
+    right = min((pos + 1 for pos in stops if pos >= 0), default=len(text))
+    return left, right
+
+
 def _sentence(text: str, start: int, end: int) -> str:
-    left = max(text.rfind(mark, 0, start) for mark in "。！？\n")
-    right_candidates = [text.find(mark, end) for mark in "。！？\n"]
-    right_candidates = [value for value in right_candidates if value >= 0]
-    right = min(right_candidates) if right_candidates else len(text)
-    return text[left + 1 : right + 1].strip()
+    left, right = _sentence_bounds(text, start, end)
+    return text[left:right].strip()
 
 
 def _quoted_sentence_context(text: str, start: int, end: int) -> str | None:
-    """Return the full sentence only inside a paired Chinese quote."""
+    """Return the full sentence only inside paired quotation marks."""
 
-    left = max(text.rfind(mark, 0, start) for mark in "。！？\n") + 1
-    right_candidates = [text.find(mark, end) for mark in "。！？\n"]
-    right_candidates = [value for value in right_candidates if value >= 0]
-    right = min(right_candidates) + 1 if right_candidates else len(text)
+    left, right = _sentence_bounds(text, start, end)
     sentence = text[left:right]
+    for mark in ('"', "'"):
+        if text.count(mark, left, start) % 2 and mark in text[end:right]:
+            return sentence.strip()
     relative_start = start - left
     relative_end = end - left
 
@@ -238,6 +253,28 @@ def _certainty_clause_context(text: str, start: int, end: int) -> str:
     next_boundary = CERTAINTY_CLAUSE_BOUNDARY.search(text, end)
     clause_end = next_boundary.start() if next_boundary else len(text)
     return text[clause_start:clause_end].strip()
+
+
+def _guarantee_context(text: str, start: int, end: int, sentence: str) -> str:
+    """Separate repeated promises without discarding an introductory condition."""
+
+    if sentence.count("保证") < 2 or not DENIED_GUARANTEE.search(sentence):
+        return sentence
+    if sentence.endswith(("？", "?")) or _quoted_sentence_context(text, start, end):
+        return sentence
+
+    # Only split where there is a second occurrence. In particular, do
+    # not sever an initial 如果…， from the first conclusion it governs.
+    left, right = _sentence_bounds(text, start, end)
+    previous = text.rfind("保证", left, start)
+    if previous >= 0:
+        boundary = GUARANTEE_BOUNDARY.search(text, previous + 2, end)
+        left = boundary.end() if boundary else previous + 2
+    following = text.find("保证", end, right)
+    if following >= 0:
+        boundary = GUARANTEE_BOUNDARY.search(text, end, following + 2)
+        right = boundary.start() if boundary else following
+    return text[left:right].strip()
 
 
 def _paired_conditional(text: str, start: int) -> bool:
@@ -347,7 +384,7 @@ def classify_claim(term: str, sentence: str) -> str:
         return "LABEL_OR_SCHEMA"
     if QUESTION_CONTEXT.search(sentence) or re.search(r"[“‘\"'].*[”’\"']", sentence):
         return "QUESTION_OR_QUOTE"
-    if NEGATED_CONTEXT.search(sentence):
+    if NEGATED_CONTEXT.search(sentence) or (term == "保证" and DENIED_GUARANTEE.search(sentence)):
         return "NEGATED_GUARANTEE"
     if CONDITIONAL_CONTEXT.search(sentence):
         return "CONDITIONAL_GUARANTEE"
@@ -400,7 +437,9 @@ def audit_line(line: str, line_number: int, relative_file: str) -> list[Issue]:
             continue
         sentence = _sentence(prose, match.start(), match.end())
         claim_context = sentence
-        if term == "必然":
+        if term == "保证":
+            claim_context = _guarantee_context(prose, match.start(), match.end(), sentence)
+        elif term == "必然":
             if _is_nondetermined_certainty(prose, match.start()):
                 continue
             claim_context = _certainty_clause_context(prose, match.start(), match.end())
