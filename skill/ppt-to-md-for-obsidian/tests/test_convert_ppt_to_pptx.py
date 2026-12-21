@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import os
 import shutil
+import struct
+import sys
 from pathlib import Path
 from types import SimpleNamespace
 from zipfile import ZipFile
@@ -265,3 +267,106 @@ def test_convert_one_publish_failure_preserves_existing_output(
 
     assert expected.read_bytes() == b"original"
     assert list(out_dir.glob(".lecture.pptx.*.tmp")) == []
+
+
+def seed_streams():
+    # A document followed by two slide containers, one directory and one edit.
+    records = b"".join(struct.pack("<HHI", 15, kind, 0) for kind in (1000, 1006, 1006))
+    directory = struct.pack("<HHII3I", 0, 6002, 16, (3 << 20) | 1, 0, 8, 16)
+    edit = struct.pack("<HHI7I", 0, 4085, 28, 0, 0, 0, len(records), 1, 0, 1)
+    user = struct.pack("<HHI5I", 0, 4086, 20, 20, 0xE391C05F, len(records + directory), 0, 0)
+    return user, records + directory + edit
+
+
+@pytest.mark.parametrize(
+    ("stream", "offset", "value"),
+    [
+        ("user", 12, 0),
+        ("user", 4, 24),
+        ("user", 16, 0xFFFFFFFF),
+        ("doc", -32, 32),
+        ("doc", -20, 4),
+        ("doc", -16, 65535),
+        ("doc", -12, 2),
+        ("doc", -8, 3),
+        ("doc", 32, (1 << 20) | 1),
+        ("doc", 32, (3 << 20) | 2),
+        ("doc", 40, 0),
+        ("doc", 8, (1017 << 16) | 15),
+        ("doc", 20, 8),
+    ],
+)
+def test_recovery_refuses_inconsistent_or_unsupported_records(stream, offset, value):
+    user, doc = seed_streams()
+    assert convert_ppt_to_pptx._seed_recovery_plan(user, doc) == (3, 2)
+    changed = bytearray(user if stream == "user" else doc)
+    struct.pack_into("<I", changed, offset, value)
+    args = (bytes(changed), doc) if stream == "user" else (user, bytes(changed))
+    with pytest.raises(ValueError):
+        convert_ppt_to_pptx._seed_recovery_plan(*args)
+
+
+@pytest.mark.parametrize("case", ["success", "duplicate", "missing", "verify", "short", "normal"])
+def test_recovery_uses_private_copy_only(tmp_path, monkeypatch, capsys, case):
+    user, doc = seed_streams()
+    source = tmp_path / "lesson.ppt"
+    original = user + doc
+    if case == "duplicate":
+        original += doc
+    elif case == "missing":
+        original = user + b"unknown"
+    source.write_bytes(original)
+    out = tmp_path / "converted"
+    out.mkdir()
+    expected = out / "lesson.pptx"
+    expected.write_bytes(b"old")
+    calls = []
+
+    def stream(path, name):
+        assert case != "normal"
+        if name == "Current User":
+            return user
+        if path == source or case == "verify":
+            return doc
+        return path.read_bytes()[len(user):]
+
+    def run(command, *args):
+        path = Path(command[-1])
+        calls.append(path)
+        if case == "normal":
+            assert path == source
+        else:
+            assert path.parent == staging_directory(command)
+            assert path != source and path.name == source.name
+            assert path.read_bytes() == original[:-8] + struct.pack("<I", 3) + original[-4:]
+        write_minimal_pptx(staging_directory(command) / expected.name)
+        return completed_run()
+
+    def extracted(path):
+        assert case != "normal"
+        return SimpleNamespace(slide_count=1 if case == "short" else 2, partial=False)
+
+    monkeypatch.setattr(convert_ppt_to_pptx, "read_cfb_stream", stream)
+    monkeypatch.setattr(convert_ppt_to_pptx, "run_capture", run)
+    monkeypatch.setattr(convert_ppt_to_pptx, "extract_pptx_result", extracted)
+    if case in ("duplicate", "missing", "verify", "short"):
+        with pytest.raises((ValueError, RuntimeError), match="uniquely|verification|slide count"):
+            convert_one(source, out, "soffice", recover_zero_seed=True)
+        assert expected.read_bytes() == b"old"
+    else:
+        if case == "normal":
+            assert convert_one(source, out, "soffice") == expected
+        else:
+            assert convert_one(source, out, "soffice", recover_zero_seed=True) == expected
+            assert "persistIdSeed 0 -> 3" in capsys.readouterr().err
+        assert expected.read_bytes() != b"old"
+    assert source.read_bytes() == original
+    assert len(calls) == int(case in ("success", "normal", "short"))
+    assert list(out.iterdir()) == [expected]
+
+
+def test_seed_recovery_cli_refuses_directory(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(sys, "argv", ["convert", str(tmp_path), "--recover-zero-seed"])
+    with pytest.raises(SystemExit) as exc:
+        convert_ppt_to_pptx.main()
+    assert exc.value.code == 2 and "one .ppt file" in capsys.readouterr().err

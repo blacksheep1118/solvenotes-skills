@@ -4,6 +4,8 @@ All notable changes to this repository are documented here.
 
 ## Unreleased
 
+- Add an opt-in recovery path for legacy slides with a zero persistIdSeed. Validate the directory, work on a temporary copy and compare slide counts before publishing the conversion.
+
 - Recognize a LaTeX row break immediately followed by a command in multirow math. Keep warnings for doubled escapes inside and outside matrices.
 
 - Treat explicit lists of numbered positions as worked examples in the Solvenotes study check. Keep incomplete lists, editorial reminders, other warnings and user patterns visible.

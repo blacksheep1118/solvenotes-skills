@@ -10,25 +10,33 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 import shutil
+import struct
+import sys
 import tempfile
 from zipfile import BadZipFile, ZipFile
 
 try:
+    from .extract_legacy_ppt_text import MAX_LEGACY_PPT_INPUT_BYTES, read_cfb_stream
+    from .extract_pptx_text import extract_pptx_result
     from .safe_io import (
         atomic_binary_writer,
         ensure_safe_directory,
         ensure_safe_input_directory,
         ensure_safe_input_file,
         ensure_safe_output_path,
+        read_bytes_no_follow,
     )
     from .run_with_timeout import run_capture
 except ImportError:
+    from extract_legacy_ppt_text import MAX_LEGACY_PPT_INPUT_BYTES, read_cfb_stream
+    from extract_pptx_text import extract_pptx_result
     from safe_io import (
         atomic_binary_writer,
         ensure_safe_directory,
         ensure_safe_input_directory,
         ensure_safe_input_file,
         ensure_safe_output_path,
+        read_bytes_no_follow,
     )
     from run_with_timeout import run_capture
 
@@ -85,7 +93,82 @@ def validate_pptx_package(path: Path) -> None:
         raise RuntimeError(f"LibreOffice produced an invalid PPTX package: {path}: {exc}") from exc
 
 
-def convert_one(path: Path, out_dir: Path, soffice: str) -> Path:
+def _seed_recovery_plan(user: bytes, doc: bytes) -> tuple[int, int]:
+    """Recognize a single unencrypted edit with one dense directory (MS-PPT 2.3)."""
+    if len(user) < 28 or user[:4] != b"\x00\x00\xf6\x0f" or user[12:16] != b"\x5f\xc0\x91\xe3":
+        raise ValueError("unsupported CurrentUserAtom")
+    record_size, fixed_size = struct.unpack_from("<II", user, 4)
+    if record_size < 20 or record_size + 8 > len(user) or fixed_size != 20:
+        raise ValueError("invalid CurrentUserAtom lengths")
+    edit = struct.unpack_from("<I", user, 16)[0]
+    if edit + 36 != len(doc) or struct.unpack_from("<HHI", doc, edit) != (0, 4085, 28):
+        raise ValueError("expected a single final UserEditAtom without extensions")
+    previous, directory, root, seed = struct.unpack_from("<4I", doc, edit + 16)
+    if previous or root != 1 or seed != 0 or directory + 12 > edit:
+        raise ValueError("expected one edit with a zero persistIdSeed")
+    version, kind, length, entry = struct.unpack_from("<HHII", doc, directory)
+    # Low 20 bits name the first object. High 12 bits count its range.
+    count = entry >> 20
+    if (
+        (version, kind) != (0, 6002)
+        or entry & 0xFFFFF != 1
+        or count < 2
+        or length != 4 + 4 * count
+        or directory + 8 + length != edit
+    ):
+        raise ValueError("expected one contiguous persist directory starting at 1")
+    offsets = struct.unpack_from(f"<{count}I", doc, directory + 12)
+    slides = 0
+    pos = 0
+    for index, offset in enumerate(offsets):
+        if offset != pos or offset + 8 > directory:
+            raise ValueError("unexpected persist object offset")
+        version, kind, length = struct.unpack_from("<HHI", doc, offset)
+        # Document, Slide, Notes and MainMaster containers only.
+        allowed = (1000,) if index == 0 else (1006, 1008, 1016)
+        if version != 15 or kind not in allowed:
+            raise ValueError("unexpected persist object type")
+        slides += int(kind == 1006)
+        pos += 8 + length
+    if pos != directory or not slides:
+        raise ValueError("inconsistent object lengths or no slides")
+    return count, slides
+
+
+def _stage_seed_copy(source: Path, target: Path) -> int:
+    """Change one field in a private, temporary copy. Never write to the caller's source."""
+    try:
+        user = read_cfb_stream(source, "Current User")
+        doc = read_cfb_stream(source, "PowerPoint Document")
+    except KeyError as exc:
+        raise ValueError("missing legacy presentation stream") from exc
+    highest, slides = _seed_recovery_plan(user, doc)
+    raw = read_bytes_no_follow(source, max_bytes=MAX_LEGACY_PPT_INPUT_BYTES)
+    start = raw.find(doc)
+    if start < 0 or raw.find(doc, start + 1) != -1:
+        raise ValueError("cannot uniquely locate a contiguous PowerPoint Document stream")
+    # The final 36-byte UserEditAtom has persistIdSeed at byte 28.
+    pos = start + len(doc) - 8
+    seed = struct.pack("<I", highest)
+    with atomic_binary_writer(target) as out:
+        out.write(memoryview(raw)[:pos])
+        out.write(seed)
+        out.write(memoryview(raw)[pos + 4 :])
+    del raw
+    if (
+        read_cfb_stream(target, "Current User") != user
+        or read_cfb_stream(target, "PowerPoint Document") != doc[:-8] + seed + doc[-4:]
+    ):
+        raise ValueError("temporary stream verification failed")
+    print(
+        f"Recovery copy only: persistIdSeed 0 -> {highest}. "
+        f"Check {slides} slides, including figures and formulas, against the source.",
+        file=sys.stderr,
+    )
+    return slides
+
+
+def convert_one(path: Path, out_dir: Path, soffice: str, *, recover_zero_seed: bool = False) -> Path:
     path = ensure_safe_input_file(path)
     if path.suffix.lower() != ".ppt":
         raise ValueError(f"expected a .ppt file, got: {path}")
@@ -95,6 +178,11 @@ def convert_one(path: Path, out_dir: Path, soffice: str) -> Path:
     with tempfile.TemporaryDirectory(prefix=".ppt-convert-", dir=out_dir) as staging_name:
         staging_dir = Path(staging_name)
         staged = staging_dir / expected.name
+        input_path = path
+        expected_slides = None
+        if recover_zero_seed:
+            input_path = staging_dir / path.name
+            expected_slides = _stage_seed_copy(path, input_path)
         cmd = [
             soffice,
             "--headless",
@@ -102,7 +190,7 @@ def convert_one(path: Path, out_dir: Path, soffice: str) -> Path:
             "pptx",
             "--outdir",
             str(staging_dir),
-            str(path),
+            str(input_path),
         ]
         result = run_capture(cmd, 180, f"LibreOffice conversion: {path.name}")
         stdout = result.stdout.decode("utf-8", errors="replace")
@@ -127,6 +215,10 @@ def convert_one(path: Path, out_dir: Path, soffice: str) -> Path:
                 f"stdout: {stdout}\nstderr: {stderr}"
             )
         validate_pptx_package(staged)
+        if expected_slides is not None:
+            extracted = extract_pptx_result(staged)
+            if extracted.partial or extracted.slide_count != expected_slides:
+                raise RuntimeError(f"cannot verify recovered slide count (expected {expected_slides})")
         with staged.open("rb") as converted, atomic_binary_writer(expected) as output:
             shutil.copyfileobj(converted, output)
 
@@ -156,7 +248,14 @@ def main() -> int:
         help="Directory for converted .pptx files",
     )
     parser.add_argument("--soffice", help="Path to LibreOffice soffice binary")
+    parser.add_argument(
+        "--recover-zero-seed",
+        action="store_true",
+        help="Try a temporary copy for one .ppt with a zero persistIdSeed and a single simple edit.",
+    )
     args = parser.parse_args()
+    if args.recover_zero_seed and args.input.is_dir():
+        parser.error("--recover-zero-seed accepts one .ppt file only")
 
     soffice = find_soffice(args.soffice)
     inputs = iter_inputs(args.input)
@@ -164,7 +263,7 @@ def main() -> int:
         parser.error(f"no .ppt files found in {args.input}")
 
     for path in inputs:
-        converted = convert_one(path, args.out_dir, soffice)
+        converted = convert_one(path, args.out_dir, soffice, recover_zero_seed=args.recover_zero_seed)
         print(converted)
     return 0
 
