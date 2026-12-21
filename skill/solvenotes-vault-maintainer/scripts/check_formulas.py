@@ -10,10 +10,35 @@ import sys
 
 from notes_utils import markdown_files, read_text, rel, split_block_math, text_without_code
 
-BAD_LATEX_PATTERNS = [
-    (re.compile(r"\\\\(theta|frac|top|rightarrow|nabla|sum|prod|alpha|beta|lambda)"), "double-escaped LaTeX command"),
-    (re.compile(r"\\$"), "dangling backslash"),
-]
+# Read the entire run so the last two slashes of a row break followed by
+# a command cannot be mistaken for a doubled escape.
+MATH_TOKEN = re.compile(
+    r"(?<!\\)(?P<slashes>\\+)"
+    r"(?:(?P<boundary>begin|end)\s*\{(?P<env>[pbBvV]?matrix|smallmatrix|array|cases|"
+    r"aligned|alignedat|gathered|split|(?:align|alignat|gather|multline)\*?)\}"
+    r"|(?P<command>theta|frac|top|rightarrow|nabla|sum|prod|alpha|beta|lambda))"
+)
+
+
+def has_double_escape(formula: str) -> bool:
+    """Allow exactly a row break plus one command in a paired row environment."""
+    rows: list[str] = []
+    compact_row = False
+    mismatched = False
+    for token in MATH_TOKEN.finditer(formula):
+        count = len(token["slashes"])
+        if token["boundary"]:
+            if count % 2 == 0:
+                continue
+            if token["boundary"] == "begin":
+                rows.append(token["env"])
+            elif not rows or rows.pop() != token["env"]:
+                mismatched = True
+        elif count > 1:
+            if count != 3 or not rows:
+                return True
+            compact_row = True
+    return compact_row and (mismatched or bool(rows))
 
 
 def block_formulas(text: str) -> list[str]:
@@ -41,9 +66,10 @@ def main() -> int:
         for idx, formula in enumerate(formulas, 1):
             if "�" in formula:
                 issues.append(f"{rel(path)}: formula block {idx} contains replacement character")
-            for pattern, label in BAD_LATEX_PATTERNS:
-                if pattern.search(formula):
-                    issues.append(f"{rel(path)}: formula block {idx} has {label}")
+            if has_double_escape(formula):
+                issues.append(f"{rel(path)}: formula block {idx} has double-escaped LaTeX command")
+            if re.search(r"\\$", formula):
+                issues.append(f"{rel(path)}: formula block {idx} has dangling backslash")
 
     payload = {
         "formula_files": files_with_formulas,

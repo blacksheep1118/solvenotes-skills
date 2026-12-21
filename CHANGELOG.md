@@ -4,6 +4,8 @@ All notable changes to this repository are documented here.
 
 ## Unreleased
 
+- Recognize a LaTeX row break immediately followed by a command in multirow math. Keep warnings for doubled escapes inside and outside matrices.
+
 - Treat explicit lists of numbered positions as worked examples in the Solvenotes study check. Keep incomplete lists, editorial reminders, other warnings and user patterns visible.
 
 - Flag PDF pages where large images accompany readable text. The extractor keeps captions and reports page numbers in the Markdown and pipeline manifest. The check uses image placement during pypdf text extraction.

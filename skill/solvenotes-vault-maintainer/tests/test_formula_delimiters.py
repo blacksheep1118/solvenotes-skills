@@ -1,4 +1,4 @@
-"""Escaped stack-bottom dollars must not become display math delimiters."""
+"""Check display delimiters and LaTeX row breaks independently."""
 
 import json
 import sys
@@ -41,6 +41,42 @@ def test_inline_stack_dollars_are_not_formula_blocks():
 def test_code_is_still_excluded_from_formula_blocks():
     text = "`$$`\n~~~latex\n$$\n~~~\n    $$\n\n$$x$$\n"
     assert check_formulas.block_formulas(text) == ["x"]
+
+
+@pytest.mark.parametrize(
+    ("formula", "expected"),
+    [
+        (r"\begin{pmatrix}a\\\frac{b}{2}\end{pmatrix}", []),
+        (r"\begin{bmatrix}\sum_i a_i\\\sum_j b_j\end{bmatrix}", []),
+        (r"\begin{aligned}a&=1\\\theta&=\begin{matrix}x\\\alpha\end{matrix}\end{aligned}", []),
+        (r"\begin{cases}a&x<0\\\beta&x\ge0\end{cases}", []),
+        (r"\begin{array}{c}a\\ \lambda\end{array}", []),
+        (r"\begin{align*}a &= 1\\\prod_i b_i &= 2\end{align*}", []),
+        (r"\begin{matrix}a\\frac{1}{2}\end{matrix}", ["double-escaped"]),
+        (r"\begin{matrix}a\\\\frac{1}{2}\end{matrix}", ["double-escaped"]),
+        (r"\begin{matrix}a\\\theta\\alpha\end{matrix}", ["double-escaped"]),
+        (r"\begin{matrix}a\\\theta\end{matrix}\\\beta", ["double-escaped"]),
+        (r"\begin{matrix}a\\\theta\end{pmatrix}", ["double-escaped"]),
+        (r"\begin{matrix}a\\\theta", ["double-escaped"]),
+        (r"\\begin{matrix}a\\\theta\\end{matrix}", ["double-escaped"]),
+        (r"x=\\frac{a}{b}", ["double-escaped"]),
+        (r"x=\\\theta", ["double-escaped"]),
+        ("x=\\", ["dangling"]),
+        ("\ufffd" + r"\\alpha" + "\\", ["replacement", "double-escaped", "dangling"]),
+    ],
+)
+def test_math_row_escapes(formula, expected, tmp_path, monkeypatch, capsys):
+    note = tmp_path / "note.md"
+    note.write_text("$$" + formula + "\n$$", encoding="utf-8")
+    monkeypatch.setattr(check_formulas, "markdown_files", lambda: [note])
+    monkeypatch.setattr(check_formulas, "rel", lambda path: path.name)
+    monkeypatch.setattr(sys, "argv", [check_formulas.__file__, "--json"])
+    status = check_formulas.main()
+    report = json.loads(capsys.readouterr().out)
+    assert report["formula_blocks"] == 1
+    assert report["formula_issues"] == len(expected)
+    assert all(label in issue for label, issue in zip(expected, report["issues"]))
+    assert status == int(bool(expected))
 
 
 @pytest.mark.parametrize("checker", [check_all_notes, check_formulas])
