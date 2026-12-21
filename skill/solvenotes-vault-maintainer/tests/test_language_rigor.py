@@ -420,3 +420,24 @@ def test_nearby_affirmations_are_still_checked() -> None:
         assert issue.term in {"保证", "必然"}, line
         if "所有" in line or "必然" in line:
             assert issue.high_confidence, line
+
+
+def test_guarantor_capacity_is_not_a_promise() -> None:
+    for term in ("保证人偿付能力", "保证人的代偿能力", "保证人的偿债能力"):
+        assert audit_line("请核对" + term + "。", 3, "note.md") == []
+        for line in (
+            f"{term}有限，服务保证所有订单送达。",
+            f"服务保证所有订单送达，已核对{term}。",
+            f"| {term} | 服务保证所有订单送达 |",
+        ):
+            issue, = audit_line(line, 3, "note.md")
+            assert issue.term == "保证" and issue.high_confidence, line
+    for line in ("系统保证人员到位。", "服务保证人工响应。", "系统保证人身安全。"):
+        issue, = audit_line(line, 3, "note.md")
+        assert issue.term == "保证", line
+
+
+def test_finite_set_and_limited_ability_have_different_scopes() -> None:
+    assert audit_line("状态空间有限，严格递减保证过程终止。", 1, "doc.md") == []
+    issue, = audit_line("处理能力有限，系统保证所有请求成功。", 2, "doc.md")
+    assert issue.high_confidence

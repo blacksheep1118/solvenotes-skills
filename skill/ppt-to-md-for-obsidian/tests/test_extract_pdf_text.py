@@ -396,3 +396,61 @@ def test_pdf_image_placement_keeps_text_for_other_resources(case):
         obj = {"/Subtype": "/Form" if case == "form" else "/Image"}
         page["/Resources"] = {"/XObject": {"/Fig": None if case == "broken" else obj}}
     assert extract_pdf_text._page_text(page) == ("Original caption", False)
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("#$%&'()", True),
+        ("!\"#$%&", False),
+        ("-./0123", False),
+        (",‐./012", False),
+        (",-./012", True),
+        ("[\\]^_`a", True),
+        ("0123456789 ABCDEFGHIJKLMNOPQRSTUVWXYZ" * 3, False),
+        ("for (int i=0; i<20; ++i) { a[i] = b[i] + 1; }\n" * 4, False),
+        ("ΔF = (α+β)/γ; x[i] <= x[j] && f(x) != 0\n" * 4, False),
+        ("€über café · 12,50 € — coûts, intérêts, durée.\n" * 3, False),
+        ("%<@>!+~?áÄÂßþÒÜà" + "x" * 23, False),
+        ("%<@>!+~?áÄÂßþÒÜà" + "x" * 24, True),
+        ("%<@>!+~?áÄÂßþÒÜ" + "x" * 25, False),
+        ("%<@>!+~?ábÄÂßþÒÜà" + "x" * 37, False),
+        ("%<@>!+~?áÄÂßþÒÜà" + "x" * 37, True),
+        ("¡¢$£%¥&¨*©+ª/«-®" * 6, False),
+        ("!%#@^*+/-&;?|~=:,()$" + "x" * 20, True),
+    ],
+)
+def test_printable_font_mapping_boundaries(text, expected):
+    result = extract_pdf_text.PdfBackendResult("mock", [text])
+    assert bool(result.review_warnings) is expected
+    assert result.pages == [text]
+
+
+def test_suspect_font_mapping_is_local_and_keeps_backend(tmp_path, monkeypatch):
+    path = tmp_path / "text.pdf"
+    path.write_bytes(b"%PDF-1.4\n")
+    pages = ["Clear header " * 10 + "!\"#$", "%&'", "", "A #$%&'() B", "", "%% #$%&'()"]
+    monkeypatch.setattr(extract_pdf_text, "extract_with_pypdf", lambda _: pages)
+    monkeypatch.setattr(extract_pdf_text, "extract_with_pdfplumber", lambda _: pytest.fail("retry"))
+    result = extract_pdf_result(path)
+    assert result.backend == "pypdf" and not result.low_coverage
+    assert result.replacement_pages == ()
+    assert "no extracted text on PDF pages 3, 5" in result.text_warning
+    warning = "possible font mapping error on PDF pages 4, 6."
+    assert result.text_warning.count(warning) == result.markdown.count(warning) == 1
+    assert result.markdown.count("#$%&'()") == 2
+    assert "#$%&'()" not in result.text_warning
+
+
+def test_printable_mapping_warning_reaches_pipeline(tmp_path, monkeypatch):
+    from scripts.ppt_to_obsidian_pipeline import PipelineConfig, run
+
+    path = tmp_path / "source.pdf"
+    path.write_bytes(b"%PDF-1.4\n")
+    page = "First heading\n" + "Text " * 10 + "\nUnreadable #$%&'()"
+    monkeypatch.setattr(extract_pdf_text, "extract_with_pypdf", lambda _: [page])
+    config = PipelineConfig(source=path, output_dir=tmp_path / "out")
+    item, = run(config)
+    assert item.partial and not item.low_coverage
+    for artifact in (item.raw, item.cleaned, config.output_dir / "pipeline_manifest.md"):
+        assert "possible font mapping error on PDF pages 1." in artifact.read_text(encoding="utf-8")

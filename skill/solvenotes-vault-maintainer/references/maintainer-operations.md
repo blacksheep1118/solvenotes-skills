@@ -191,7 +191,8 @@ to separate them. It cannot infer every omitted subject or qualifier.
 Read word boundaries before treating a match as an assertion. In `担保证券`,
 the characters 保 and 证 belong to separate words. A list of credit support
 arrangements may include `第三方保证`, while `第三方保证所有订单送达` makes
-a promise. In `两项指标无必然联系`, identify the proposed implication
+a promise. The person in `保证人的偿付能力` is a guarantor. A sentence
+such as `系统保证人员到位` still needs evidence. In `两项指标无必然联系`, identify the proposed implication
 and test it with a counterexample. Keep any separate claim of success
 in the same sentence under review.
 

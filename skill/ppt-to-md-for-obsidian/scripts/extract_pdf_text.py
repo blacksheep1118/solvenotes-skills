@@ -13,6 +13,7 @@ from functools import cached_property
 from io import BytesIO
 from pathlib import Path
 import re
+import string
 import sys
 import tempfile
 
@@ -30,6 +31,17 @@ MIN_REPEATED_LINES = 12
 MIN_LINE_SHARE_PERCENT = 60
 MIN_NONEMPTY_PAGE_RATIO = 0.5
 LOW_COVERAGE_WARNING = "Warning: low text coverage; source may be scanned/image-only and needs OCR or manual inspection."
+# A font subset without a usable character map can produce printable
+# character codes in sequence. Do not flag alphabet or digit runs alone.
+_ASCII_WINDOWS = ("".join(map(chr, range(i, i + 7))) for i in range(33, 121))
+_GLYPH_RUN = re.compile(
+    "|".join(
+        re.escape(window)
+        for window in _ASCII_WINDOWS
+        if sum(c in string.punctuation for c in window) >= 4
+    )
+)
+_EXTENDED_WINANSI = frozenset(bytes(range(128, 256)).decode("cp1252", errors="ignore"))
 MAX_PDF_INPUT_BYTES = 256 * 1024 * 1024
 MAX_PDF_PAGES = 10_000
 MAX_EXTRACTED_TEXT_CHARS = 64 * 1024 * 1024
@@ -76,11 +88,15 @@ class PdfBackendResult:
     def review_warnings(self) -> tuple[str, ...]:
         blank = []
         repeated = []
+        suspicious = []
         for number, page in enumerate(self.pages, 1):
             if not page.strip():
                 blank.append(number)
-            elif dominant_repeated_line(page):
+                continue
+            if dominant_repeated_line(page):
                 repeated.append(number)
+            if suspect_font_mapping(page):
+                suspicious.append(number)
         # Blank pages already have a more specific warning. Retain the
         # placement evidence even if a retry recovered a caption.
         images = [n for n in self.image_pages if self.pages[n - 1].strip()]
@@ -91,6 +107,7 @@ class PdfBackendResult:
                 ("no extracted text on", blank),
                 ("one repeated line dominates", repeated),
                 ("large image alongside text on", images),
+                ("possible font mapping error on", suspicious),
             )
             if numbers
         )
@@ -118,6 +135,34 @@ def replacement_warning(pages: tuple[int, ...]) -> str:
         return ""
     numbers = ", ".join(map(str, pages))
     return f"Warning: replacement characters on PDF pages {numbers}. Check the rendered pages before using the text."
+
+
+def suspect_font_mapping(page: str) -> bool:
+    """Identify two signs of unreadable glyph codes, without decoding or removing them."""
+    if _GLYPH_RUN.search(page):
+        return True
+    # Short labels and ordinary punctuation are weak evidence. Require
+    # density and variety. Both sets have fixed, small alphabets.
+    if len(page) < 40 or not any(c in page for c in string.punctuation):
+        return False
+    length = count = 0
+    marks: set[str] = set()
+    extended: set[str] = set()
+    for c in page:
+        if c.isspace():
+            continue
+        length += 1
+        if c in string.punctuation:
+            count += 1
+            marks.add(c)
+        elif c in _EXTENDED_WINANSI:
+            extended.add(c)
+    return (
+        length >= 40
+        and count * 100 >= 15 * length
+        and len(marks) >= 8
+        and (len(marks) >= 20 or len(extended) >= 8)
+    )
 
 
 def dominant_repeated_line(page: str) -> bool:

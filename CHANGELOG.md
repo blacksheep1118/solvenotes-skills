@@ -4,6 +4,9 @@ All notable changes to this repository are documented here.
 
 ## Unreleased
 
+- Flag PDF pages where printable glyph codes may obscure the original text. Preserve page content and identify affected pages in extraction and pipeline results.
+- Recognize Chinese references to a guarantor’s ability to pay while keeping adjacent assertions under review.
+
 - Distinguish a denial of a necessary relationship and financial nouns from assertions of certainty. Keep adjacent promises visible in the language review.
 
 - Add an opt-in recovery path for legacy slides with a zero persistIdSeed. Validate the directory, work on a temporary copy and compare slide counts before publishing the conversion.
