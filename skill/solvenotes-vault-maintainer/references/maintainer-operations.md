@@ -188,6 +188,13 @@ in context, including adjacent lines. The checker looks for repeated uses of
 “保证” on one line and uses punctuation, table cells and contrastive words
 to separate them. It cannot infer every omitted subject or qualifier.
 
+Read word boundaries before treating a match as an assertion. In `担保证券`,
+the characters 保 and 证 belong to separate words. A list of credit support
+arrangements may include `第三方保证`, while `第三方保证所有订单送达` makes
+a promise. In `两项指标无必然联系`, identify the proposed implication
+and test it with a counterexample. Keep any separate claim of success
+in the same sentence under review.
+
 For 几乎必然, check what probability model the author has in mind. Two
 independent draws from a continuous distribution coincide with probability
 zero. Rounding both values to whole numbers can give them a positive

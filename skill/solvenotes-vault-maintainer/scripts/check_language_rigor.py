@@ -168,8 +168,9 @@ FORMAL_NOUN = re.compile(
 # Match only the noun occurrence. A nearby verb may still make a claim.
 GUARANTEE_NOUN = re.compile(
     rf"{FORMAL_NOUN.pattern}"
+    r"|担保证券"  # The characters 保 and 证 belong to different words.
     r"|(?:评估|评价)保证(?:等级|级)"
-    r"|(?:、|(?:抵押|质押|留置|定金)[和及或与])保证(?=、|等?(?:[，,。；;！？]|$))"
+    r"|(?:、|(?:抵押|质押|留置|定金)[和及或与])(?:第三方)?保证(?=、|等?(?:[，,。；;！？]|$)|等方式)"
 )
 LABEL_OR_SCHEMA_CELL_RE = re.compile(
     r"(?:^|\|)\s*(?:保证|保证级别|面试中常用的保证|"
@@ -319,6 +320,12 @@ def _is_nondetermined_certainty(text: str, start: int) -> bool:
     prior_boundaries = list(CERTAINTY_CLAUSE_BOUNDARY.finditer(text, 0, start))
     clause_start = prior_boundaries[-1].end() if prior_boundaries else 0
     prefix = text[clause_start:start]
+    # Only the relationship is negated. Another occurrence in the same
+    # sentence may contain an independent prediction.
+    if prefix.endswith("无") and not prefix.endswith("有无") and re.match(
+        r"必然的?(?:因果)?(?:关系|联系)(?!到|着)", text[start:]
+    ):
+        return True
     if NONDETERMINED_CERTAINTY.search(prefix):
         return True
 

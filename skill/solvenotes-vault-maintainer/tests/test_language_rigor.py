@@ -376,3 +376,47 @@ def test_similar_words_still_expose_predicates() -> None:
         assert len(issues) == 1 and issues[0].term == "保证", text
         if "所有" in text:
             assert issues[0].high_confidence
+
+
+def test_negated_relation_is_local_to_one_occurrence() -> None:
+    for wording in ("无必然联系", "无必然的关系", "无必然因果关系"):
+        denial = "两项指标之间" + wording
+        assert audit_line(denial + "。", 7, "example.md") == []
+        for line in (
+            f"{denial}，操作必然成功。",
+            f"操作必然成功，但{denial}。",
+            f"| {denial} | 操作必然成功 |",
+        ):
+            issue, = audit_line(line, 7, "example.md")
+            assert issue.term == "必然" and issue.high_confidence, line
+            assert issue.sentence == line
+
+
+def test_financial_nouns_leave_actual_promises_visible() -> None:
+    for label in ("查阅担保证券清单", "列出抵押、第三方保证等方式", "可用质押或第三方保证"):
+        assert audit_line(label + "。", 9, "example.md") == [], label
+        for line in (
+            f"{label}，服务保证所有任务成功。",
+            f"服务保证所有任务成功，{label}。",
+        ):
+            issue, = audit_line(line, 9, "example.md")
+            assert issue.term == "保证" and issue.high_confidence, line
+            assert issue.sentence == line
+
+
+def test_nearby_affirmations_are_still_checked() -> None:
+    for line in (
+        "两件事有必然联系。",
+        "两件事存在必然因果关系。",
+        "这批记录的有无必然影响计费。",
+        "这份声明的有无必然关系到成败。",
+        "这项配置的有无必然联系到其他功能。",
+        "第三方保证所有订单送达。",
+        "使用抵押或第三方保证所有请求成功。",
+        "核对清单、第三方保证所有订单送达。",
+        "程序保证证券信息正确。",
+    ):
+        issue, = audit_line(line, 10, "example.md")
+        assert issue.term in {"保证", "必然"}, line
+        if "所有" in line or "必然" in line:
+            assert issue.high_confidence, line

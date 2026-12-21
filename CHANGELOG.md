@@ -4,6 +4,8 @@ All notable changes to this repository are documented here.
 
 ## Unreleased
 
+- Distinguish a denial of a necessary relationship and financial nouns from assertions of certainty. Keep adjacent promises visible in the language review.
+
 - Add an opt-in recovery path for legacy slides with a zero persistIdSeed. Validate the directory, work on a temporary copy and compare slide counts before publishing the conversion.
 
 - Recognize a LaTeX row break immediately followed by a command in multirow math. Keep warnings for doubled escapes inside and outside matrices.
