@@ -444,11 +444,44 @@ def test_token_slots_preserve_other_warnings(tmp_path: Path, sentence: str, flag
     assert ("strict_study_residue" in issue_kinds(issues)) is flagged
 
 
-@pytest.mark.parametrize("term", ["占位样本", "图像占位词元", "占位输入", "占位置"])
+@pytest.mark.parametrize(
+    ("sentence", "flagged"),
+    [
+        ("前景占位置 2、4。", False),
+        ("甲占位置 1、3，乙占位置 2、4。", False),
+        ("A占位置10、12、15", False),
+        ("| 掩膜占位置 1、3 | 词元也占位置 |", False),
+        ("元素占位置 0、2，检查 `f(x)` 的参数占位符。", False),
+        ("甲占位置 2、4，图先占位。", True),
+        ("前景占位置 2、4，图先占位置 5、6。", True),
+        ("| 元素占位置 1、2 | 此处占位 |", True),
+        ("元素占位置 1、2，说明是套话。", True),
+        ("先占位置 2、4。", True),
+        ("插图占位置 2、4。", True),
+        ("此处占位置 1、2。", True),
+        ("占位置 1、2。", True),
+        ("甲占位置。", True),
+        ("甲占位置 2。", True),
+        ("甲占位置 2、4、。", True),
+        ("甲占位置 2、4a。", True),
+        ("甲占位置 2、|4。", True),
+        ("甲占位置 `2、4`。", True),
+        ("甲占位`附注`置 1、2。", True),
+    ],
+)
+def test_numbered_positions_preserve_other_warnings(tmp_path: Path, sentence: str, flagged: bool):
+    vault = tmp_path / "vault"
+    write(vault / "note.md", f"# Note\n\n{sentence}\n")
+    issues = find_vault_issues(vault, strict_study=True, profile="solvenotes")
+    assert ("strict_study_residue" in issue_kinds(issues)) is flagged
+
+
+@pytest.mark.parametrize("term", ["占位样本", "图像占位词元", "占位输入", "占位置", "占位置 2、4"])
 def test_custom_pattern_can_still_flag_technical_terms(tmp_path: Path, term: str):
     vault = tmp_path / "vault"
     sentence = {
         "占位置": "分隔符也占位置。",
+        "占位置 2、4": "前景占位置 2、4。",
         "占位输入": "屏蔽占位输入。",
         "占位样本": "屏蔽占位样本。",
         "图像占位词元": "检查图像占位词元的数量。",

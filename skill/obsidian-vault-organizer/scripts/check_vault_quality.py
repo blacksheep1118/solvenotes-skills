@@ -56,6 +56,12 @@ MEDIA_TOKEN_RE = re.compile(
 TOKEN_SLOT_RE = re.compile(
     r"((?:记号|词元|运算符|分隔符|括号|栈项|空格)(?:也|仍|都|各|同样)?)占位(?=置)"
 )
+# A list such as “前景占位置 2、4” assigns indexed positions. Require a
+# subject and a complete list. Keep editorial cues and mask only the marker.
+INDEXED_POSITIONS_RE = re.compile(
+    r"(?<=[\u4e00-\u9fffA-Za-z0-9])(?<![先暂仅处图注示例表])占位"
+    r"(?=置[ \t]?[0-9]+(?:、[0-9]+)+(?=[，。！？；,;| \t]|$))"
+)
 SOLVENOTES_STUDY_RE = re.compile(
     r"(待补充|占位|空话|套话|泛泛|交作业式|神谕|需要注意的是|"
     r"P\(UO\)|L\(UO\)|软件工程：风险管理复习与 RMMM|"
@@ -412,6 +418,7 @@ def mask_field_terms(line: str, masked_line: str) -> str:
         return masked_line
     if "占位置" in masked_line:
         masked_line = TOKEN_SLOT_RE.sub(r"\1  ", masked_line)
+        masked_line = INDEXED_POSITIONS_RE.sub("  ", masked_line)
     masked_line = MEDIA_TOKEN_RE.sub("  ", masked_line)
     if "占位样本" in masked_line or "占位输入" in masked_line:
         masked_line = PADDING_SAMPLE_RE.sub("  ", masked_line)
