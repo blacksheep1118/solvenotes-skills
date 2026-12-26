@@ -55,9 +55,10 @@ INLINE_EXAMPLE_RE = re.compile(
     r"^(?:源资料|课件|PPT/PDF)?\s*(?:例题|例子|示例|算例|案例|练习|Example|Question)\s*[:：]",
     re.I,
 )
-CODE_MARKER_RE = re.compile(
-    r"(?:代码示例|示例代码|源码例子|code\s+example|demo|sample|\bexample\b|示例)",
-    re.I,
+_EXPLICIT_MARKER = r"代码示例|示例代码|源码例子|code\s+example|\bexample\b|示例"
+CODE_MARKER_RE = re.compile(rf"{_EXPLICIT_MARKER}|demo|sample", re.I)
+CODE_LINE_MARKER_RE = re.compile(
+    rf"{_EXPLICIT_MARKER}|(?<![a-z0-9_-])(?:demo|sample)(?![a-z0-9_-])", re.I
 )
 STRONG_PROBLEM_RE = re.compile(
     r"(?:题目|问题|Question|(?<![需要])求|计算(?!机|资源|环境|节点)|证明|给定|已知|输入|输出|请(?:求|计算|证明|判断|说明)|\?)",
@@ -301,7 +302,17 @@ def _iter_code_examples(path: Path, lines: list[str], heading_ranges):
             in_code = False
             preceding = "\n".join(lines[max(0, start - 3) : start])
             first_lines = "\n".join(block[:3])
-            marker = bool(CODE_MARKER_RE.search(opening) or CODE_MARKER_RE.search(preceding) or CODE_MARKER_RE.search(first_lines))
+            # Keep labels in prose and standalone markers in comments. A data
+            # value or identifier in the first lines can contain the same word.
+            marker = bool(
+                CODE_MARKER_RE.search(opening)
+                or CODE_MARKER_RE.search(preceding)
+                or CODE_LINE_MARKER_RE.search(first_lines)
+                or (
+                    CODE_MARKER_RE.search(first_lines)
+                    and (_explicit_task_request(preceding) or re.search(r"[?？]", preceding))
+                )
+            )
             if marker:
                 title = next(
                     (line.strip().lstrip("# ") for line in reversed(lines[max(0, start - 3) : start]) if line.strip()),
@@ -626,10 +637,51 @@ def _instructional_inventory(example: Example) -> bool:
     )
 
 
+_REFERENCE_LINK = re.compile(
+    r"\[\[([^\[\]\n]+)\]\]|\[([^\[\]\n]+)\]\(https?://[^)\s]+\)"
+)
+_PRACTICE_LIST_TITLE = re.compile(
+    r"(?:继续|课后|进阶|延伸|扩展|相关|其他|库内|跨页|实现|参考|阅读|资源|链接|与|和|、)*练习"
+)
+
+
+def _practice_link_list(example: Example) -> bool:
+    """Recognize navigation made only of links. Keep any exercise in scope."""
+    if example.kind != "narrative" or not _PRACTICE_LIST_TITLE.fullmatch(example.title):
+        return False
+    lines = [s.strip() for s in example.text.splitlines() if s.strip()]
+    if len(lines) < 3 or lines[0] != example.title:
+        return False
+    for line in lines[1:]:
+        if not re.match(r"^[-*+]\s+", line):
+            return False
+        item = line[1:].strip()
+        while True:
+            link = _REFERENCE_LINK.match(item)
+            if not link:
+                return False
+            label = link.group(1) or link.group(2)
+            caption = label.split("|")[-1].strip()
+            if (
+                not caption
+                or _explicit_task_request(caption)
+                or re.search(r"[?？]|已知|给定|请|要求|求解", label)
+                or re.match(r"计算|判断|列出|比较|构造|证明|推导|求", caption)
+            ):
+                return False
+            tail = item[link.end():].strip()
+            if not tail:
+                break
+            if not tail.startswith("、"):
+                return False
+            item = tail[1:].lstrip()
+    return True
+
+
 def semantic_category(example: Example) -> str:
     """Classify the candidate by its teaching role instead of an opaque grade."""
 
-    if re.search(r"(?:索引|入口|参见|详见)", example.title):
+    if re.search(r"(?:索引|入口|参见|详见)", example.title) or _practice_link_list(example):
         return "index_reference"
     if re.search(r"(?:自检维度|评分标准|评分要点)", example.title) or _instructional_inventory(example):
         return "not_an_example"

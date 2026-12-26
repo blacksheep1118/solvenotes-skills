@@ -7,6 +7,7 @@ Read before running a maintenance profile, changing a Notes lock, or building a 
 - [Required environment](#required-environment)
 - [Main commands](#main-commands)
 - [Editing and deletion rules](#editing-and-deletion-rules)
+- [Review worked examples in context](#review-worked-examples-in-context)
 
 ## Required environment
 
@@ -213,3 +214,19 @@ be insufficient, so check the proof and try a boundary case. A later
 unconditional claim in the same sentence needs its own evidence. The
 language checker keeps the strongest finding for each repeated term in
 a sentence.
+
+## Review worked examples in context
+
+Read the question and work it once without the surrounding page. In a table
+use an explicit topic, worked explanation and source header. Put the givens
+and the reasoning in the explanation cell. Name the local file and slide or
+mark an original exercise in the source cell. If the answer changes at a
+boundary, show the changed input and its effect.
+
+A practice section can direct the reader to other notes. A short navigation
+heading followed only by a list of links can count as a reference. A prompt
+beside a link or inside its label still needs an answer. For code, check
+whether a label deliberately introduces an example. Strings such as
+`sample-42` and `case_demo` inside code can be data or identifiers.
+Read the inputs and expected output together before deciding whether an
+exercise is complete.

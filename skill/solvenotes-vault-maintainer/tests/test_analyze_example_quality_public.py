@@ -280,3 +280,67 @@ def test_request_and_source_column_do_not_supply_the_answer(checker, tmp_path):
     text = "| 用时 | 给定两段用时 3 和 5，请计算合计用时。 | 来源：`课程/time.pdf` p.2，答案参考本章 |"
     example = checker.Example(tmp_path / "source-answer.md", 1, "table", "用时", text)
     assert checker.semantic_category(example) == "missing_answer"
+
+
+def classify_practice(checker, title, body):
+    return checker.semantic_category(
+        checker.Example(Path("notes.md"), 1, "narrative", title, title + "\n" + body)
+    )
+
+
+@pytest.mark.parametrize(
+    "links",
+    [
+        "- [[主题/颜色|配色]]\n- [[主题/图形]]、[[主题/绘图]]",
+        "* [Docs](https://example.org/guide)\n* [[课程/几何#距离|距离]]",
+        "- [Python docs](https://example.org/math)\n\n- [库文档](https://example.org/lib)",
+    ],
+)
+def test_navigation_list_is_a_reference(checker, links):
+    assert classify_practice(checker, "延伸练习", links) == "index_reference"
+
+
+@pytest.mark.parametrize(
+    "title,extra",
+    [
+        ("练习", "已知边长为 3，求周长。"),
+        ("练习", "- [[公式]]，请判断是否有解。"),
+        ("练习", "- [[公式|请计算周长]]"),
+        ("练习", "- [[公式|计算面积]]"),
+        ("练习", "- [[公式|求周长]]"),
+        ("练习", "- [[公式|半径是多少？]]"),
+        ("练习", "- [公式](https://example.org/) 请给出面积"),
+        ("练习", "- [[解释]] 求半径 [[公式]]"),
+        ("练习", "- [资料](https://example.org/) 求面积 [公式](https://example.org/)"),
+        ("练习", "- [[没有结束的链接"),
+        ("练习：已知半径为 5，求面积", ""),
+        ("练习", "### 条件\n给定两段长度 2 和 3。"),
+    ],
+)
+def test_references_do_not_supply_a_solution(checker, title, extra):
+    value = classify_practice(checker, title, "- [[半径]]\n- [[直径]]\n" + extra)
+    assert value in {"missing_answer", "insufficient_conditions"}
+
+
+def test_link_in_one_line_is_not_a_navigation_list(checker):
+    assert classify_practice(checker, "练习", "- [[待求的周长]]") != "index_reference"
+
+
+@pytest.mark.parametrize("literal", ['{"id": "sample-42"}', "select * from case_demo", "samples = []"])
+def test_identifier_is_not_a_deliberate_example_marker(checker, literal):
+    lines = ["这里沿用前一节练习的数据。", "```text", literal, "```"]
+    assert not list(checker._iter_code_examples(Path("notes.md"), lines, []))
+
+
+@pytest.mark.parametrize("label", ["代码示例", "Sample", "Demo", "Code example", "示例代码"])
+def test_explicit_marked_code_stays_visible(checker, label):
+    lines = [label + "练习，求平均值。", "```text", "one, two", "```"]
+    (example,) = checker._iter_code_examples(Path("notes.md"), lines, [])
+    assert checker.semantic_category(example) == "missing_answer"
+
+
+@pytest.mark.parametrize("question", ["练习，请计算总价。", "练习，总价是多少？"])
+def test_explicit_code_task_with_sample_data_is_retained(checker, question):
+    lines = [question, "```text", "sample-10", "```"]
+    (exercise,) = checker._iter_code_examples(Path("notes.md"), lines, [])
+    assert checker.semantic_category(exercise) == "missing_answer"

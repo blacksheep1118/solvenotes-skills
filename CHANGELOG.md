@@ -4,6 +4,8 @@ All notable changes to this repository are documented here.
 
 ## Unreleased
 
+- Recognize link-only practice lists and distinguish sample identifiers from example labels. Keep explicit problems and mixed lists in the worked-example review.
+
 - Flag PDF pages where printable glyph codes may obscure the original text. Preserve page content and identify affected pages in extraction and pipeline results.
 - Recognize Chinese references to a guarantor’s ability to pay while keeping adjacent assertions under review.
 
