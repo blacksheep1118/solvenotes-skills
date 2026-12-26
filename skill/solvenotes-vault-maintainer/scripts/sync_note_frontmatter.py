@@ -9,10 +9,13 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
+from check_source_coverage import web_source_targets
 from notes_utils import (
     ROOT,
+    formal_source_manifests,
     infer_note_type,
     is_reserved_agent_rule_name,
+    manifest_note_directory,
     manifest_rows,
     markdown_files,
     note_title,
@@ -120,12 +123,22 @@ def source_mapping() -> dict[str, list[str]]:
             if target:
                 mapping[target].add(source)
                 mapping[f"{target}.md"].add(source)
+    web_by_dir = {
+        manifest_note_directory(path, ROOT): web_source_targets(read_text(path))
+        for path in formal_source_manifests(ROOT)
+    }
     normalized: dict[str, list[str]] = {}
     for path in markdown_files():
         relative = rel(path)
         no_suffix = relative[:-3] if relative.endswith(".md") else relative
-        sources = sorted(mapping.get(relative, set()) | mapping.get(no_suffix, set()))
-        normalized[relative] = sources
+        sources = mapping.get(relative, set()) | mapping.get(no_suffix, set())
+        # A more specific declaration shadows an ancestor for that URL only.
+        applicable: dict[str, set[str]] = {}
+        for directory in reversed(path.parents):
+            if directory in web_by_dir:
+                applicable.update(web_by_dir[directory])
+        sources.update(url for url, targets in applicable.items() if no_suffix in targets)
+        normalized[relative] = sorted(sources)
     return normalized
 
 

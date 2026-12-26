@@ -5,7 +5,9 @@ import sys
 from pathlib import Path
 
 import check_source_coverage as csc
+import notes_utils
 import pytest
+import sync_note_frontmatter as snf
 from check_source_coverage import coverage_contract_issues, issue_code, manifest_issues
 
 
@@ -648,3 +650,66 @@ def test_source_coverage_cli_rejects_unsafe_notes_directory_symlink(
 def test_table_alias_in_source_contract() -> None:
     cell = r"[[Unit/Page\|first]] [[Unit/Page#Example\|second]] [[Unit/Next|next]]"
     assert csc._wikilink_targets(cell) == {"Unit/Page", "Unit/Next"}
+
+
+def test_web_sources_require_exact_declarations_and_survive_sync(
+    tmp_path: Path, isolated_manifest_root: Path, monkeypatch
+) -> None:
+    topic = tmp_path / "course" / "topic"
+    topic.mkdir(parents=True)
+    note = topic / "note.md"
+    urls = ["https://example.org/a;b", "https://example.org/b#section"]
+    note.write_text(sourced_frontmatter("course_note", urls), encoding="utf-8")
+    manifest = isolated_manifest_root / "course" / "source_manifest.md"
+    manifest.parent.mkdir(parents=True)
+    base = frontmatter("source_manifest") + "\n" + csc.WEB_SOURCE_HEADER + "\n|---|---|---|---|---|\n"
+    body = base + "| `Guide` | " + " ; ".join(urls) + r" | HTML | OK | [[course/topic/note\|guide]] |" + "\n"
+    manifest.write_text(body, encoding="utf-8")
+    monkeypatch.setattr(snf, "ROOT", tmp_path)
+    monkeypatch.setattr(notes_utils, "ROOT", tmp_path)
+    monkeypatch.setattr(snf, "manifest_rows", lambda: notes_utils.manifest_rows(tmp_path))
+
+    assert coverage_contract_issues(tmp_path, [note]) == []
+    assert manifest_issues(tmp_path, manifest, contract_index(tmp_path)) == ([], 0)
+    assert notes_utils.manifest_rows(tmp_path) == []
+    assert snf.source_mapping() == {"course/topic/note.md": urls}
+
+    manifest.write_text(body.replace("#section", "#other"), encoding="utf-8")
+    issues = coverage_contract_issues(tmp_path, [note])
+    assert [issue_code(issue) for issue in issues] == ["SOURCE_NOT_IN_APPLICABLE_MANIFEST"]
+    manifest.write_text(body.replace("topic/note", "topic/missing"), encoding="utf-8")
+    issues = coverage_contract_issues(tmp_path, [note])
+    assert [issue_code(issue) for issue in issues] == ["SOURCE_NOTE_MAPPING_MISSING"] * 2
+    assert any("broken corresponding note" in issue for issue in manifest_issues(tmp_path, manifest, contract_index(tmp_path))[0])
+
+    manifest.write_text(body.replace("https://example.org/b", "ftp://example.org/b"), encoding="utf-8")
+    assert len(coverage_contract_issues(tmp_path, [note])) == 2
+    assert any("web-source URL" in issue for issue in manifest_issues(tmp_path, manifest, contract_index(tmp_path))[0])
+
+
+def test_web_rows_do_not_override_local_files_or_nearer_sources(
+    tmp_path: Path, isolated_manifest_root: Path, monkeypatch
+) -> None:
+    topic = tmp_path / "course" / "topic"
+    topic.mkdir(parents=True)
+    url = "https://example.org/lecture"
+    note = topic / "note.md"
+    note.write_text(sourced_frontmatter("course_note", [url, "course/lecture.pdf"]), encoding="utf-8")
+    manifest = isolated_manifest_root / "course" / "source_manifest.md"
+    inner = manifest.parent / "topic" / "source_manifest.md"
+    inner.parent.mkdir(parents=True)
+    def content(target: str) -> str:
+        return (
+            frontmatter("source_manifest")
+            + "\n" + csc.WEB_SOURCE_HEADER + "\n|---|---|---|---|---|\n"
+            + f"| Guide | {url} | HTML | OK | [[{target}]] |\n"
+        )
+    manifest.write_text(content("course/topic/note"), encoding="utf-8")
+    inner.write_text(content("course/topic/other"), encoding="utf-8")
+    assert [issue_code(s) for s in coverage_contract_issues(tmp_path, [note])] == [
+        "SOURCE_NOTE_MAPPING_MISSING", "SOURCE_NOT_IN_APPLICABLE_MANIFEST"
+    ]
+    monkeypatch.setattr(snf, "ROOT", tmp_path)
+    monkeypatch.setattr(notes_utils, "ROOT", tmp_path)
+    monkeypatch.setattr(snf, "manifest_rows", lambda: [])
+    assert snf.source_mapping()["course/topic/note.md"] == []

@@ -94,6 +94,17 @@ against the corresponding Notes directory. Preserve note `source_files`, URLs,
 source page markers, exact source paths, extraction methods, unit counts, status,
 dates, example evidence, and OCR/visual limitations.
 
+For web entries, use the five-column table below. Put each exact URL from
+`source_files` in the URL column, including its fragment. Link the declaring
+note in the purpose column with a vault-relative path. A semicolon before
+another URL separates two sources. A semicolon inside a path stays in the URL.
+When a nested manifest declares the same URL, its links take precedence for
+notes under that directory. Web pages need no local filename or page count.
+
+| 来源 | URL | 类型 | 访问状态 | 用途 |
+|---|---|---|---|---|
+| Reference | https://example.org/guide#limits | HTML | Available | [[course/lesson]] |
+
 The public Skills repository contains only synthetic manifests, for example
 under `fixtures/vault_sources`, never real private mappings. Real-vault coverage
 requires the private external store to be available in the execution

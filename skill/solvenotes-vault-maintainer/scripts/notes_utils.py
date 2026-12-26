@@ -1452,10 +1452,22 @@ def formal_source_manifests(root: Path = ROOT) -> list[Path]:
     return sorted(manifests)
 
 
+WEB_SOURCE_HEADER = "| 来源 | URL | 类型 | 访问状态 | 用途 |"
+
+
 def manifest_rows(root: Path = ROOT) -> list[tuple[Path, list[str]]]:
     rows: list[tuple[Path, list[str]]] = []
     for manifest in formal_source_manifests(root):
+        in_web_table = False
         for line in read_text(manifest).splitlines():
+            if line == WEB_SOURCE_HEADER:
+                in_web_table = True
+            elif line.startswith("| 源文件 |"):
+                in_web_table = False
+            if in_web_table and line.startswith("|"):
+                # A backticked web title is not a local filename.
+                continue
+            in_web_table = False
             if not line.startswith("| `") or is_table_separator(line):
                 continue
             cells = split_table_row(line)

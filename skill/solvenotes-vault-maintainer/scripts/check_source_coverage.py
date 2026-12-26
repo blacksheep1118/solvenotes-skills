@@ -15,6 +15,7 @@ from pathlib import Path, PurePosixPath
 
 from notes_utils import (
     ROOT,
+    WEB_SOURCE_HEADER,
     build_note_index,
     formal_source_manifests,
     frontmatter_note_type,
@@ -31,7 +32,6 @@ from notes_utils import (
 )
 
 EXPECTED_HEADER = "| 源文件 | 类型 | 页/slide/记录数 | 抽取方式 | 对应笔记 | 覆盖状态 | 例题状态 | 限制说明 | 最后检查日期 |"
-WEB_SOURCE_HEADER = "| 来源 | URL | 类型 | 访问状态 | 用途 |"
 REPO_SNAPSHOT_RE = re.compile(
     r"https://github\.com/[A-Za-z0-9-]+/[A-Za-z0-9_.-]+/tree/[0-9A-Fa-f]{40}"
 )
@@ -248,12 +248,28 @@ def _web_source_rows(text: str) -> list[tuple[int, list[str]]]:
     return rows
 
 
-def _valid_web_source_url_cell(value: str) -> bool:
+def _web_urls(value: str) -> list[str]:
     """Validate every HTTP(S) URL in a semicolon-delimited URL cell."""
     # Split only when a semicolon introduces another scheme, so a semicolon
     # inside a single URL path remains part of that URL.
     urls = re.split(r"\s*;\s*(?=[A-Za-z][A-Za-z0-9+.-]*://)", value.strip())
-    return bool(urls) and all(bool(re.fullmatch(r"https?://\S+", url)) for url in urls)
+    return urls if all(re.fullmatch(r"https?://\S+", url) for url in urls) else []
+
+
+def _valid_web_source_url_cell(value: str) -> bool:
+    return bool(_web_urls(value))
+
+
+def web_source_targets(text: str) -> dict[str, set[str]]:
+    """Map exact URL identities to vault-relative links in the purpose column."""
+    targets: dict[str, set[str]] = {}
+    for _, cells in _web_source_rows(text):
+        if len(cells) != 5 or not all(cells):
+            continue
+        links = _wikilink_targets(cells[4])
+        for url in _web_urls(cells[1]):
+            targets.setdefault(url, set()).update(links)
+    return targets
 
 
 def _frontmatter_source_files(text: str) -> list[str]:
@@ -277,12 +293,13 @@ def _frontmatter_source_files(text: str) -> list[str]:
 
 def _source_file_closure_issues(root: Path, note_paths: list[Path], manifests: list[Path]) -> list[str]:
     issues: list[str] = []
-    records_by_dir = {
-        manifest_note_directory(manifest, root): {
-            record.source: record for record in _manifest_records(read_text(manifest))
-        }
-        for manifest in manifests
-    }
+    records_by_dir: dict[Path, dict[str, set[str]]] = {}
+    for manifest in manifests:
+        text = read_text(manifest)
+        targets = web_source_targets(text)
+        # Local rows (including pinned repository snapshots) keep their own contract.
+        targets.update({item.source: _wikilink_targets(item.note_cell) for item in _manifest_records(text)})
+        records_by_dir[manifest_note_directory(manifest, root)] = targets
     for note in sorted(note_paths):
         if not note.exists() or _is_support_path(note, root) or note.name == "source_manifest.md":
             continue
@@ -312,7 +329,7 @@ def _source_file_closure_issues(root: Path, note_paths: list[Path], manifests: l
                     f"{relative}: source_files entry is absent from applicable formal manifests: {source}"
                 )
                 continue
-            if target not in _wikilink_targets(matched.note_cell):
+            if target not in matched:
                 issues.append(
                     f"{relative}: source_files entry is not mapped back to its declaring note: {source}"
                 )
@@ -417,7 +434,7 @@ def manifest_issues(
     manifest: Path,
     index: dict[str, list[Path]],
 ) -> tuple[list[str], int]:
-    """Validate one authoritative nine-column source manifest."""
+    """Validate local and web tables in a formal source manifest."""
 
     issues: list[str] = []
     manifest_rel = _contract_rel(manifest, root)
@@ -450,6 +467,9 @@ def manifest_issues(
                 issues.append(f"{manifest_rel}:{line_no}: web-source URL must use http or https")
             if not cells[0] or not cells[2] or not cells[3] or not cells[4]:
                 issues.append(f"{manifest_rel}:{line_no}: web-source metadata fields must be non-empty")
+            for target in _wikilink_targets(cells[4]):
+                if not _resolve_contract_wikilink(target, manifest, index, root):
+                    issues.append(f"{manifest_rel}:{line_no}: broken corresponding note [[{target}]]")
     by_source: dict[str, ManifestRecord] = {}
     for record in records:
         is_repo_snapshot = record.kind == "repo-snapshot"

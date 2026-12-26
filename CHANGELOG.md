@@ -4,6 +4,8 @@ All notable changes to this repository are documented here.
 
 ## Unreleased
 
+- Match web URLs in note metadata to linked web manifest rows. Frontmatter sync now keeps these URLs and respects nested manifests. Local file checks ignore web titles formatted as code.
+
 - Resolve algorithm scanner inputs strictly on both command lines, including Python 3.13 and later. A missing root, file or link loop now produces a diagnostic on stderr and exits with status 2. A valid directory with missing entries still returns a structured report and status 1.
 
 - Flag isolated dollar signs inside display equations when missing delimiters merge neighboring blocks. Keep escaped dollar signs and inline expressions in text valid.
