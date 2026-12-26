@@ -62,6 +62,11 @@ def test_code_is_still_excluded_from_formula_blocks():
         (r"x=\\frac{a}{b}", ["double-escaped"]),
         (r"x=\\\theta", ["double-escaped"]),
         ("x=\\", ["dangling"]),
+        ("x=1\n$\n\n$\ny=2", ["standalone $"]),
+        ("x=1\n  $ \t\ny=2", ["standalone $"]),
+        ("x=1\n\\$\ny=2", []),
+        (r"\text{fee: \$5}", []),
+        (r"\text{with $x$}", []),
         ("\ufffd" + r"\\alpha" + "\\", ["replacement", "double-escaped", "dangling"]),
     ],
 )
@@ -84,6 +89,7 @@ def test_math_row_escapes(formula, expected, tmp_path, monkeypatch, capsys):
     "body, unbalanced",
     [
         (STACK_TABLE, False),
+        ("~~~latex\n$$\n$\n$$\n~~~\n", False),
         (STACK_TABLE + "\n$$x$$\n", False),
         (STACK_TABLE + "\n$$x\n", True),
         (STACK_TABLE + "\n$$x$$\n$$y\n", True),

@@ -4,6 +4,8 @@ All notable changes to this repository are documented here.
 
 ## Unreleased
 
+- Flag isolated dollar signs inside display equations when missing delimiters merge neighboring blocks. Keep escaped dollar signs and inline expressions in text valid.
+
 - Share contextual checks for technical terms across course and vault validation. Keep warnings in adjacent clauses and table cells. Recognize a reading map when checking a series with paired reviews.
 
 - Recognize link-only practice lists and distinguish sample identifiers from example labels. Keep explicit problems and mixed lists in the worked-example review.

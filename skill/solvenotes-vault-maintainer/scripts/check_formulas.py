@@ -66,6 +66,10 @@ def main() -> int:
         for idx, formula in enumerate(formulas, 1):
             if "�" in formula:
                 issues.append(f"{rel(path)}: formula block {idx} contains replacement character")
+            # A single dollar on its own line can join neighboring displays
+            # even when the outer delimiter count is balanced.
+            if any(line.strip() == "$" for line in formula.splitlines()):
+                issues.append(f"{rel(path)}: formula block {idx} contains a standalone $ line")
             if has_double_escape(formula):
                 issues.append(f"{rel(path)}: formula block {idx} has double-escaped LaTeX command")
             if re.search(r"\\$", formula):

@@ -33,7 +33,14 @@ Run `scripts/doctor.py --profile PROFILE --strict` before a long gate when the
 environment is uncertain. It reads the shared validation-profile contract and
 reports the selected interpreter, dependency versions, system tools, vault
 path, and Skills path without using machine-specific fallbacks.
+
 ## Main commands
+
+When a display equation contains a line consisting of a single `$`, inspect
+the rendered equation and the neighboring lines. A missing second dollar at
+two adjacent boundaries can turn separate equations into one block. Use
+`$$` on both sides of each display. Keep literal dollar signs escaped as
+`\$` inside math. The formula check does not typeset the result.
 
 From the Skills repository. The package and verification commands in this block
 are conditional: use them only when the user requests an export and local
