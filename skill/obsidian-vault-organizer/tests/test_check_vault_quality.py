@@ -276,6 +276,8 @@ def test_solvenotes_profile_controls_project_specific_strict_residue(tmp_path: P
         ("写好 `read(x)` 这段，结论是占位符。", True),
         ("`read(x)` 说明已写。这里仍是占位符，要换成正文。", True),
         ("`str.format` 使用占位符。结论仍是占位符。", True),
+        ("`str.format` 使用占位符，结论仍是占位符。", True),
+        ("| `str.format` 使用占位符 | 附录仍是占位符 |", True),
         ("`str.format` 使用占位符；另一段只有占位符。", True),
         ("`draw(x)` 的参数占位符对应输入，结论是占位符。", True),
         ("`read(x)` 已说明，结论是占位符，要换成正式结论。", True),

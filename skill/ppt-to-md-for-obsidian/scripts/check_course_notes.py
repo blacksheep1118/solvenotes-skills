@@ -19,6 +19,7 @@ try:
         text_without_code,
     )
     from .safe_io import InputRootError, validate_input_root
+    from .study_terms import mask_field_terms
 except ImportError:
     from check_obsidian_links import (
         MARKDOWN_LINK_RE,
@@ -28,6 +29,7 @@ except ImportError:
         text_without_code,
     )
     from safe_io import InputRootError, validate_input_root
+    from study_terms import mask_field_terms
 
 
 OVERVIEW_NAMES = ("00_课程总览.md", "00_学习地图.md")
@@ -136,7 +138,7 @@ def find_overview(root: Path) -> Path | None:
         path = root / name
         if is_regular_file_without_symlink_components(root, path):
             return path
-    for pattern in ("00_*课程总览.md", "00_*学习地图.md", "00_*总览.md"):
+    for pattern in ("00_*课程总览.md", "00_*学习地图.md", "00_*总览.md", "00_*精读地图.md"):
         matches = sorted(path for path in root.glob(pattern) if is_regular_file_without_symlink_components(root, path))
         if matches:
             return matches[0]
@@ -263,7 +265,7 @@ def find_course_note_issues(
 
     overview = find_overview(root)
     if overview is None:
-        issues.append(CourseNoteIssue(Path("."), "missing_overview", "expected 00_课程总览.md, 00_学习地图.md, or a local 00_*总览.md / 00_*学习地图.md variant"))
+        issues.append(CourseNoteIssue(Path("."), "missing_overview", "expected a 00_ overview ending in 总览.md, 学习地图.md, or 精读地图.md"))
 
     detail_review, concise_review = find_review_pair(root)
     exam_review_paths = [path for path in files if is_exam_review(path)]
@@ -300,7 +302,7 @@ def find_course_note_issues(
                 issues.append(relative_issue(root, path, "conflict_marker", f"line {line_number} contains merge conflict marker"))
             if TEMPLATE_RE.search(masked_line):
                 issues.append(relative_issue(root, path, "template_residue", f"line {line_number} contains leftover template text"))
-            if strict_depth and STRICT_TEMPLATE_RE.search(masked_line):
+            if strict_depth and STRICT_TEMPLATE_RE.search(mask_field_terms(line, masked_line)):
                 issues.append(relative_issue(root, path, "generic_template_residue", f"line {line_number} contains generic/template wording"))
 
         if unclosed_fence:

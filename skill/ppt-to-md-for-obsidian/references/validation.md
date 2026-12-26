@@ -111,6 +111,12 @@ If the user requested one exam review file instead of separate detailed and conc
 python3 scripts/check_course_notes.py --strict-depth --allow-exam-review --require-coverage-audit notes
 ```
 
+Use `--strict-depth` on each course or reading series with its own overview. Check a nested series separately. A `00_*精读地图.md` entry must link the same review targets as a course overview. Use the paper checks for individual papers.
+
+Treat a length warning as a prompt to work through the learner's next question. For example, after a table of class scores, show the counts behind one row, change the denominator and ask which conclusion survives. Keep the assumptions, calculation and answer together. Mark invented values as a teaching example. Splitting lines cannot supply missing reasoning.
+
+For Chinese prose, the course and vault checks share the rules for terms such as `图像占位词元` and `参数占位符` in context. Check each reported phrase in the source line. A nearby draft marker can still be a separate finding.
+
 Use stricter thresholds when the source material is large:
 
 ```bash

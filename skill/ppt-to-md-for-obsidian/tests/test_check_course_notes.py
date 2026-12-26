@@ -363,3 +363,45 @@ def test_check_course_notes_rejects_external_directory_symlink(tmp_path: Path) -
 
     assert result.returncode == 1
     assert "UNSAFE_SYMLINK" in result.stdout
+
+
+@pytest.mark.parametrize(
+    ("body", "warning"),
+    [
+        ("利用 `str.format` 的命名占位符传值。", False),
+        ("注释中提到占位符。", False),
+        ("把姓名替换成一个脱敏占位符。", False),
+        ("多看一眼图像占位词元。", False),
+        ("排除占位样本，核对占位输入的有效掩码。", False),
+        ("括号也占位置，数值仍为空。", False),
+        ("元素占位置 0、2，另看 `f(x)` 的参数占位符。", False),
+        ("`str.format` 使用占位符，结论仍是占位符。", True),
+        ("| `str.format` 使用占位符 | 结尾是占位符 |", True),
+        ("先占位。图像占位词元在右侧。", True),
+        ("插图占位置 1、3。", True),
+        ("`括号`也占位置。", True),
+        ("占位符", True),
+        ("排除占位样本，后面是套话。", True),
+        ("图像占位词元，后面还有 ...", True),
+    ],
+)
+def test_depth_distinguishes_terms_from_drafts(tmp_path: Path, body: str, warning: bool) -> None:
+    write_minimal_course(tmp_path, body)
+    issues = find_course_note_issues(
+        tmp_path, strict_depth=True, min_chapter_lines=1, min_detailed_lines=1
+    )
+    assert [i.kind for i in issues] == (["generic_template_residue"] if warning else [])
+
+
+def test_reading_map_still_requires_links_and_depth(tmp_path: Path) -> None:
+    write_minimal_course(tmp_path, "示例。")
+    index = tmp_path / "00_专题精读地图.md"
+    (tmp_path / "00_课程总览.md").rename(index)
+    assert not find_course_note_issues(tmp_path)
+    index.write_text("[[知识点精简复习版_含公式]]", encoding="utf-8")
+    issues = find_course_note_issues(tmp_path, strict_depth=True)
+    assert sorted(i.kind for i in issues) == [
+        "missing_review_link", "thin_chapter_note", "thin_detailed_review"
+    ]
+    index.rename(tmp_path / "00_地形地图.md")
+    assert "missing_overview" in [i.kind for i in find_course_note_issues(tmp_path)]

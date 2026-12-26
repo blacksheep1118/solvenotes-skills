@@ -47,7 +47,7 @@ Identify self-written teaching examples as `自拟教学例` and keep their reas
 
 For a research-paper PDF, default to one substantive paper note plus links into existing navigation. Follow [Paper Notes](references/modes.md#paper-notes); course overviews and paired review pages apply only to courseware or explicit user requests. For each course directory, prefer this structure:
 
-- `00_课程总览.md`, `00_学习地图.md`, or a local `00_*总览.md` variant as the navigation entry.
+- `00_课程总览.md`, `00_学习地图.md`, or a local `00_*总览.md` or `00_*学习地图.md` variant as the navigation entry. A reading series with paired reviews can keep its `00_*精读地图.md` entry.
 - Numbered chapter notes such as `01_绪论.md`, `02_知识表示.md`.
 - `知识点详细版_含公式.md` as the full review page.
 - `知识点精简复习版_含公式.md` as the fast review page.

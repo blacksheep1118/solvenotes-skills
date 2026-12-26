@@ -43,6 +43,13 @@ class ValidatorResource:
 
 STATIC_RESOURCES = (
     StaticResource(
+        source=SHARED / "study_terms.py",
+        targets=(
+            ROOT / "skill" / "ppt-to-md-for-obsidian" / "scripts" / "study_terms.py",
+            ROOT / "skill" / "obsidian-vault-organizer" / "scripts" / "study_terms.py",
+        ),
+    ),
+    StaticResource(
         source=ROOT / "scripts" / "export_notes.py",
         targets=tuple(ROOT / "skill" / name / "scripts" / "export_notes.py" for name in SKILL_NAMES),
     ),
@@ -168,6 +175,7 @@ VALIDATORS = (
             "agents/openai.yaml",
             "scripts/check_obsidian_links.py",
             "scripts/check_vault_quality.py",
+            "scripts/study_terms.py",
             "scripts/link_inventory.py",
             "scripts/markdown_links.py",
             "scripts/safe_io.py",
@@ -187,6 +195,7 @@ VALIDATORS = (
             "scripts/check_obsidian_links.py",
             "scripts/markdown_links.py",
             "scripts/check_course_notes.py",
+            "scripts/study_terms.py",
             "scripts/check_source_coverage.py",
             "scripts/clean_latex_from_ppt.py",
             "scripts/convert_ppt_to_pptx.py",
