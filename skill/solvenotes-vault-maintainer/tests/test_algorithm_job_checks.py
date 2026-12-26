@@ -76,6 +76,34 @@ def test_algorithm_adapter_text_cli_forwards_exclusions_and_handles_walk_errors(
     assert "Traceback" not in captured.err
 
 
+@pytest.mark.parametrize("kind", ["missing", "file", "environment"])
+def test_algorithm_adapter_reports_invalid_roots_on_stderr(tmp_path, kind):
+    root = tmp_path / kind
+    script = Path(check_algorithm_job_notes.__file__)
+    env = os.environ.copy()
+    if kind == "file":
+        root.write_text("not a directory", encoding="utf-8")
+    if kind == "environment":
+        env["SOLVENOTES_VAULT_ROOT"] = str(root)
+        args = []
+    else:
+        args = ["--root", str(root)]
+
+    result = subprocess.run(
+        [sys.executable, str(script), *args, "--json"],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        env=env,
+        timeout=60,
+    )
+    assert result.returncode == 2
+    assert result.stdout == ""
+    assert result.stderr.startswith("ERROR: ")
+    assert "Traceback" not in result.stderr
+
+
 @pytest.mark.parametrize("json_output", [False, True])
 def test_algorithm_adapter_rejects_symlink_loop_without_traceback(tmp_path, json_output):
     loop = tmp_path / "loop"

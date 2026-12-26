@@ -4,6 +4,8 @@ All notable changes to this repository are documented here.
 
 ## Unreleased
 
+- Resolve algorithm scanner inputs strictly on both command lines, including Python 3.13 and later. A missing root, file or link loop now produces a diagnostic on stderr and exits with status 2. A valid directory with missing entries still returns a structured report and status 1.
+
 - Flag isolated dollar signs inside display equations when missing delimiters merge neighboring blocks. Keep escaped dollar signs and inline expressions in text valid.
 
 - Share contextual checks for technical terms across course and vault validation. Keep warnings in adjacent clauses and table cells. Recognize a reading map when checking a series with paired reviews.

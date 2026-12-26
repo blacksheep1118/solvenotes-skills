@@ -510,7 +510,10 @@ def main() -> int:
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args()
     try:
-        payload = scan(args.root.resolve())
+        root = args.root.resolve(strict=True)
+        if not root.is_dir():
+            raise NotADirectoryError(f"expected a vault directory: {root}")
+        payload = scan(root)
     except (OSError, RuntimeError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 2

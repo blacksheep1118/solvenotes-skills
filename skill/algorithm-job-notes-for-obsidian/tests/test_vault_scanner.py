@@ -466,6 +466,35 @@ def test_cli_rejects_symlink_loop_without_traceback(tmp_path, json_output, loop_
     assert "Traceback" not in result.stderr
 
 
+@pytest.mark.parametrize("kind", ["missing", "file", "broken", "empty"])
+def test_cli_distinguishes_unusable_root_from_incomplete_vault(
+    tmp_path, monkeypatch, capsys, kind
+):
+    root = tmp_path / kind
+    if kind == "file":
+        root.write_text("test", encoding="utf-8")
+    elif kind == "broken":
+        try:
+            root.symlink_to(tmp_path / "absent", target_is_directory=True)
+        except OSError as exc:
+            pytest.skip(f"symlinks unavailable: {exc}")
+    elif kind == "empty":
+        root.mkdir()
+    monkeypatch.setattr(sys, "argv", [str(SCANNER), str(root), "--json"])
+
+    status = scanner.main()
+    streams = capsys.readouterr()
+    if kind == "empty":
+        assert status == 1
+        assert streams.err == ""
+        assert json.loads(streams.out)["ok"] is False
+    else:
+        assert status == 2
+        assert streams.out == ""
+        assert streams.err.startswith("ERROR: ")
+        assert "Traceback" not in streams.err
+
+
 @pytest.mark.parametrize("error_type", [RuntimeError, OSError])
 def test_cli_handles_both_path_resolution_error_types(tmp_path, monkeypatch, capsys, error_type):
     root = tmp_path / "loop"

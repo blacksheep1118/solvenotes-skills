@@ -13,8 +13,6 @@ import json
 import sys
 from pathlib import Path
 
-from notes_utils import ROOT
-
 SKILL_ROOT = Path(__file__).resolve().parents[1]
 REQUIRED_SKILL = "algorithm-job-notes-for-obsidian"
 
@@ -48,11 +46,17 @@ def scan(root: Path) -> dict[str, object]:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--root", type=Path, default=ROOT)
+    parser.add_argument("--root", type=Path)
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args()
     try:
-        payload = scan(args.root.resolve())
+        # Validate the configured vault inside the same error boundary as --root.
+        from notes_utils import ROOT
+
+        root = (args.root or ROOT).resolve(strict=True)
+        if not root.is_dir():
+            raise NotADirectoryError(f"expected a vault directory: {root}")
+        payload = scan(root)
     except (OSError, RuntimeError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 2

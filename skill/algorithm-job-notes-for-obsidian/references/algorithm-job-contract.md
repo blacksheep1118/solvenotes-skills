@@ -87,6 +87,14 @@ Its JSON and text output include the recursive Markdown count and each omitted
 symbolic-link path with its reason; directory exclusions are reported at the
 link boundary without walking the target.
 
+Both the standalone command and the maintenance adapter resolve the input
+directory strictly. Check the exit code before parsing standard output.
+Status 0 means the scanner found no structural issues. Status 1 includes a
+report of findings, for example an existing vault missing its algorithm
+directory. Status 2 indicates a command or scan error, such as a link loop
+in the input path. For a root resolution failure both modes leave stdout
+empty and send an `ERROR:` diagnostic to stderr, even with `--json`.
+
 The scanner checks route-shaped navigation, frontmatter and obsolete route
 filenames. It must allow technical prose to mention a cross-topic while
 rejecting that same topic when it is configured as a top-level route.
