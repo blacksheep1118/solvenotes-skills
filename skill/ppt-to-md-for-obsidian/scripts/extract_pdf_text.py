@@ -44,6 +44,8 @@ _GLYPH_RUN = re.compile(
 _EXTENDED_WINANSI = frozenset(bytes(range(128, 256)).decode("cp1252", errors="ignore"))
 MAX_PDF_INPUT_BYTES = 256 * 1024 * 1024
 MAX_PDF_PAGES = 10_000
+MAX_ANNOTATIONS_PER_PAGE = 256
+_MEDIA_SUBTYPES = frozenset({"/RichMedia", "/Movie", "/Screen", "/Sound"})
 MAX_EXTRACTED_TEXT_CHARS = 64 * 1024 * 1024
 
 
@@ -67,6 +69,7 @@ class PdfBackendResult:
     pages: list[str]
     error: str | None = None
     image_pages: tuple[int, ...] = ()
+    media_pages: tuple[int, ...] = ()
 
     @property
     def page_count(self) -> int:
@@ -100,7 +103,7 @@ class PdfBackendResult:
         # Blank pages already have a more specific warning. Retain the
         # placement evidence even if a retry recovered a caption.
         images = [n for n in self.image_pages if self.pages[n - 1].strip()]
-        return tuple(
+        warnings = tuple(
             f"Warning: {reason} PDF pages {', '.join(map(str, numbers))}. "
             "Inspect the rendered pages before relying on the text."
             for reason, numbers in (
@@ -111,6 +114,13 @@ class PdfBackendResult:
             )
             if numbers
         )
+        if self.media_pages:
+            numbers = ", ".join(map(str, self.media_pages))
+            warnings += (
+                f"Warning: media annotations on PDF pages {numbers}. "
+                "Static views may omit content. Check available frames or transcripts separately.",
+            )
+        return warnings
 
 
 @dataclass(frozen=True)
@@ -209,6 +219,26 @@ class _PageTexts(list[str]):
     def __init__(self) -> None:
         super().__init__()
         self.image_pages: list[int] = []
+        self.media_pages: list[int] = []
+
+
+def _has_media_annotation(page) -> bool:
+    """Check annotation types only. Leave actions and media assets untouched."""
+    try:
+        annotations = page["/Annots"]
+    except Exception:
+        # The key is optional and an indirect array may be unreadable.
+        return False
+    if not isinstance(annotations, list):
+        return False
+    for ref in annotations[:MAX_ANNOTATIONS_PER_PAGE]:
+        try:
+            if ref.get_object()["/Subtype"] in _MEDIA_SUBTYPES:
+                return True
+        except Exception:
+            # A malformed annotation must not hide the next one or drop text.
+            continue
+    return False
 
 
 def _page_text(page) -> tuple[str, bool]:
@@ -252,6 +282,8 @@ def extract_with_pypdf(source: bytes) -> list[str]:
         text, has_image = _page_text(page)
         if has_image:
             pages.image_pages.append(number)
+        if _has_media_annotation(page):
+            pages.media_pages.append(number)
         char_count += len(text)
         if char_count > MAX_EXTRACTED_TEXT_CHARS:
             raise PdfExtractionError(
@@ -351,18 +383,21 @@ def choose_backend(source: bytes) -> PdfBackendResult:
     best: PdfBackendResult | None = None
 
     image_pages: tuple[int, ...] = ()
-    image_page_count = 0
+    media_pages: tuple[int, ...] = ()
+    hint_page_count = 0
     for name, extractor in backends:
         try:
             pages = extractor(source)
             validate_extracted_pages(name, pages)
             if isinstance(pages, _PageTexts):
                 image_pages = tuple(pages.image_pages)
-                image_page_count = len(pages)
+                media_pages = tuple(pages.media_pages)
+                hint_page_count = len(pages)
             result = PdfBackendResult(
                 name=name,
                 pages=[normalize_page(page) for page in pages],
-                image_pages=image_pages if len(pages) == image_page_count else (),
+                image_pages=image_pages if len(pages) == hint_page_count else (),
+                media_pages=media_pages if len(pages) == hint_page_count else (),
             )
         except Exception as exc:
             result = PdfBackendResult(name=name, pages=[], error=str(exc))

@@ -294,7 +294,10 @@ def test_majority_is_measured_by_characters_and_is_order_independent(prefix):
     assert not extract_pdf_text.dominant_repeated_line("\n".join(lines + ["x"]))
 
 
-def write_caption_pdf(path: Path, matrix: str, *, draw: bool = True, caption: bool = True) -> None:
+def write_caption_pdf(
+    path: Path, matrix: str, *, draw: bool = True, caption: bool = True,
+    annots: bytes = b"[]", objects: tuple[bytes, ...] = (),
+) -> None:
     """Place the same one-pixel resource at different sizes in a 200 by 100 crop."""
     def stream(header: bytes, data: bytes) -> bytes:
         size = str(len(data)).encode("ascii")
@@ -313,9 +316,10 @@ def write_caption_pdf(path: Path, matrix: str, *, draw: bool = True, caption: bo
         stream(b"/Type /XObject /Subtype /Image /Width 1 /Height 1 "
                b"/ColorSpace /DeviceGray /BitsPerComponent 8", b"\x80"),
         page + b"7 0 R >>",
-        page + b"8 0 R >>",
+        page + b"8 0 R /Annots " + annots + b" >>",
         stream(b"", text + text),
         stream(b"", (text if caption else b"") + image + image),
+        *objects,
     ])
 
 
@@ -454,3 +458,77 @@ def test_printable_mapping_warning_reaches_pipeline(tmp_path, monkeypatch):
     assert item.partial and not item.low_coverage
     for artifact in (item.raw, item.cleaned, config.output_dir / "pipeline_manifest.md"):
         assert "possible font mapping error on PDF pages 1." in artifact.read_text(encoding="utf-8")
+
+
+MEDIA_WARNING = "media annotations on PDF pages 2."
+
+
+@pytest.mark.parametrize(
+    ("subtype", "expected"),
+    [
+        ("RichMedia", True), ("Movie", True), ("Screen", True), ("Sound", True),
+        ("Link", False), ("Text", False), ("Widget", False),
+    ],
+)
+@pytest.mark.parametrize("caption", [False, True])
+def test_media_page_hint_is_independent_of_text_and_image_size(tmp_path, subtype, expected, caption):
+    pdf = tmp_path / "annotated.pdf"
+    annotation = (
+        b"<< /Type /Annot /Subtype /" + subtype.encode("ascii")
+        + b" /Rect [0 0 20 20] /Contents (Private title) >>"
+    )
+    write_caption_pdf(
+        pdf, "", draw=False, caption=caption, annots=b"9 0 R",
+        objects=(b"[null 10 0 R 10 0 R]", annotation),
+    )
+    result = extract_pdf_result(pdf)
+    assert result.backend == "pypdf" and not result.low_coverage
+    assert result.empty_pages == int(not caption)
+    assert ("no extracted text on PDF pages 2" in result.text_warning) == (not caption)
+    assert result.text_warning.count(MEDIA_WARNING) == int(expected)
+    assert result.markdown.count(MEDIA_WARNING) == int(expected)
+    assert result.markdown.count("Caption for the worked example") == 2 + int(caption)
+    assert "Private title" not in result.markdown + result.text_warning
+
+
+@pytest.mark.parametrize("count", [1, 2, 3])
+def test_media_hint_only_transfers_to_same_page_count(tmp_path, monkeypatch, count):
+    pdf = tmp_path / "embedded.pdf"
+    write_caption_pdf(pdf, "", draw=False, annots=b"[<< /Subtype /Movie >>]")
+    pages = extract_pdf_text.extract_with_pypdf(pdf.read_bytes())
+    pages[0] = ""
+    monkeypatch.setattr(extract_pdf_text, "extract_with_pypdf", lambda _: pages)
+    monkeypatch.setattr(extract_pdf_text, "extract_with_pdfplumber", lambda _: ["clean " * 20] * count)
+    result = extract_pdf_result(pdf)
+    assert result.backend == "pdfplumber"
+    assert (MEDIA_WARNING in result.text_warning) == (count == 2)
+
+
+@pytest.mark.parametrize("annots", [b"null", b"<< >>", b"[null /Screen << /Subtype [] >>]"])
+def test_malformed_annotations_do_not_prevent_text_extraction(tmp_path, annots):
+    pdf = tmp_path / "bad.pdf"
+    write_caption_pdf(pdf, "", draw=False, annots=annots)
+    result = extract_pdf_result(pdf)
+    assert result.backend == "pypdf" and not result.text_warning
+    assert result.markdown.count("Caption for the worked example") == 3
+
+
+def test_media_scan_stops_at_budget_and_skips_malformed_entries(tmp_path, monkeypatch):
+    pdf = tmp_path / "mixed.pdf"
+    write_caption_pdf(pdf, "", draw=False, annots=b"[<< /Subtype [] >> << /Subtype /Screen >>]")
+    for limit, expected in [(1, False), (2, True)]:
+        monkeypatch.setattr(extract_pdf_text, "MAX_ANNOTATIONS_PER_PAGE", limit)
+        assert (MEDIA_WARNING in extract_pdf_result(pdf).text_warning) == expected
+
+
+def test_media_hint_reaches_pipeline_with_image_warning(tmp_path):
+    from scripts.ppt_to_obsidian_pipeline import PipelineConfig, run
+
+    pdf = tmp_path / "media.pdf"
+    write_caption_pdf(pdf, "60 0 0 60 0 0", annots=b"[<< /Subtype /RichMedia >>]")
+    config = PipelineConfig(source=pdf, output_dir=tmp_path / "out")
+    item, = run(config)
+    assert item.partial and not item.low_coverage
+    for artifact in (item.raw, item.cleaned, config.output_dir / "pipeline_manifest.md"):
+        text = artifact.read_text(encoding="utf-8")
+        assert IMAGE_WARNING in text and MEDIA_WARNING in text
