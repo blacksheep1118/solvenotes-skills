@@ -15,7 +15,7 @@ Read before collecting sources or publishing a completed collection. Resolve all
 
 2. Build a source manifest.
    - Use `scripts/collect_web_sources.py` when a deterministic URL inventory helps.
-   - Direct PDF/PPT/transcript/book URLs should be recorded as resources without attempting to parse binary content as HTML.
+   - Record direct documents and spreadsheets alongside PDF, slide, transcript and book links. The collector recognizes common file extensions in URL paths. A label such as `xls` can point to an XLSX file. Check the actual format before using a reader. Use a read-only tool to inspect permitted attachments and keep macros disabled.
    - Capture titles, canonical URLs, descriptions, source type, and links to slides, videos, transcripts, chapters, and PDFs.
    - Process sources independently. If one URL or local HTML file fails, keep it in `source_manifest.md` with `access_status`, source type guess, and a concise error instead of dropping the source or failing the whole manifest.
    - For client-rendered pages, record the visible page URL and any legitimate public data endpoint used only to locate the endpoint. Mark helper URLs as provenance, not learning material; do not publish raw API responses or frontend bundles as study notes.
@@ -35,6 +35,7 @@ Read before collecting sources or publishing a completed collection. Resolve all
 
 4. Extract only appropriate content.
    - Read the body before drafting a chapter. If the available material consists only of a catalog, title, or placeholder, deliver a concise source inventory and name the missing input. Keep the learning-content goal explicitly incomplete; do not inflate a placeholder into a chapter that repeats the absence of definitions, formulas, and examples. Passing link or coverage checks does not supply missing teaching content.
+   - When a notice links to a rule or a data table, read both. Check the exact paragraph, effective date, exceptions and later amendments against the question's date and audience. A notice may defer a single paragraph even while the rest of the attachment takes effect. If the attachment moved, follow the issuer's current index and match the edition or reporting period. Cite the evidence for each version next to the decision.
    - Prefer official transcripts/captions for videos when available.
    - Prefer page headings, abstracts, tables of contents, slide titles, and user-provided excerpts for books.
    - For direct PDF/PPT URLs, record the URL first, then extract the accessible content when allowed. If the source becomes a local courseware file, hand off to `$ppt-to-md-for-obsidian`.
@@ -56,6 +57,7 @@ Read before collecting sources or publishing a completed collection. Resolve all
    - Check local Markdown and supported wiki links with `$obsidian-vault-organizer`.
    - Run `scripts/check_web_notes.py <collection-dir> --source <user-url>` with every user-supplied URL or local source, and add `--per-link-notes` when the user requested per-link notes. For Solvenotes, run this collection-local check in external staging, then validate the final notes and external manifest with the project maintainer. A staging PASS alone does not verify the final external mapping.
    - When detail notes declare `source_url`, prefer `--per-link-source-url` with PyYAML and a populated `Learning Resources` table. Keep the list page as the index's source. Check each detail note against the paper or lesson it explains. See `references/note-output.md` for source changes.
+   - Before comparing a forecast with an outcome, align the target period, units, population and adjustment method. Check what was available on the forecast date. Compare against the requested release, identifying any revision. State the sign convention for the error. A forecast can predict the right direction and miss the amount.
    - Before comparing two reported scores, check sample IDs, exclusions, aggregation weights and any use of a reference at evaluation time. Recompute one row from the published inputs when possible. Keep the published value separate from a reconstruction based on rounded figures.
    - Check that `source_manifest.md` covers every URL the user supplied, including inaccessible or failed sources.
    - For each URL under `Learning Resources` in `source_manifest.md`, verify there is a corresponding per-link note when per-link notes were requested or the source is a reading list. Keep non-learning endpoints and static bundles under `Provenance Helpers`; they document collection provenance and do not require separate study notes.

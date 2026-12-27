@@ -37,13 +37,15 @@ except ImportError:
 
 VIDEO_HOST_RE = re.compile(r"(youtube|youtu\.be|bilibili|vimeo|coursera|edx|khanacademy|ocw|mit\.edu)", re.I)
 VIDEO_PATH_RE = re.compile(r"(/watch|/video|/lecture|/lesson|/play)", re.I)
-SLIDE_EXTENSIONS = (".ppt", ".pptx", ".odp", ".key")
+SLIDE_EXTENSIONS = (".ppt", ".pptx", ".pptm", ".odp", ".key")
+DOCUMENT_EXTENSIONS = (".doc", ".docx", ".docm", ".odt")
+SPREADSHEET_EXTENSIONS = (".xls", ".xlsx", ".xlsm", ".xlsb", ".ods")
 PDF_EXTENSIONS = (".pdf",)
 BOOK_EXTENSIONS = (".epub", ".mobi")
 TRANSCRIPT_EXTENSIONS = (".vtt", ".srt", ".ttml", ".txt")
 BOOK_PATH_RE = re.compile(r"(/book|/books|/chapter|/chapters|/readings?|/textbook)", re.I)
 COURSE_PATH_RE = re.compile(r"(/course|/courses|/class|/classes|/syllabus|/module|/modules)", re.I)
-DIRECT_RESOURCE_KINDS = {"book", "book_pdf", "pdf", "slides", "transcript"}
+DIRECT_RESOURCE_KINDS = {"book", "book_pdf", "document", "pdf", "slides", "spreadsheet", "transcript"}
 STATIC_HELPER_EXTENSIONS = (".js", ".mjs", ".cjs", ".css", ".map", ".wasm")
 STATIC_HELPER_LABEL_RE = re.compile(
     r"(?:\bbundle\b|\bsource\s+map\b|\bstylesheet\b|"
@@ -299,6 +301,11 @@ def classify_url(url: str, label: str = "") -> str:
     path = parsed.path.lower()
     text = f"{url} {label}".lower()
 
+    # A catalog label can describe the subject of an attachment, e.g. "lecture slides".
+    if path.endswith(DOCUMENT_EXTENSIONS):
+        return "document"
+    if path.endswith(SPREADSHEET_EXTENSIONS):
+        return "spreadsheet"
     if path.endswith(TRANSCRIPT_EXTENSIONS) or "transcript" in text or "caption" in text:
         return "transcript"
     if path.endswith(SLIDE_EXTENSIONS) or "slide" in text or "ppt" in text:
@@ -323,8 +330,8 @@ def is_provenance_helper_link(url: str, label: str = "", kind: str | None = None
 
     Keep ambiguous links as learning resources.  Only explicit static-bundle
     shapes, API shapes paired with helper labels, and unambiguous navigation
-    labels become helpers.  Direct PDFs, slides, transcripts, and books remain
-    learning resources even when served below an API-like path.
+    labels become helpers.  Direct resources remain study material even
+    when served below an API-like path.
     """
 
     effective_kind = kind or classify_url(url, label)
@@ -671,6 +678,7 @@ def build_manifest(pages: list[PageRecord]) -> str:
             "## Notes",
             "",
             "- Verify access rights before downloading or quoting source material.",
+            "- A recorded attachment still needs a content check. Verify the file type and the applicable version.",
             "- Use videos, slides, transcripts, and chapters as sources for rewritten study notes, not copied page dumps.",
             "- For local PPT/PPTX/PDF extraction, use $ppt-to-md-for-obsidian.",
         ]

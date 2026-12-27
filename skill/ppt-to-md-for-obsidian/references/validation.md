@@ -8,6 +8,7 @@ Run checks after creating or updating Obsidian notes.
 - [Scripted Checks](#scripted-checks)
 - [Rendered Text And Fonts](#rendered-text-and-fonts)
 - [Conversion Failures And Derived Copies](#conversion-failures-and-derived-copies)
+- [Dates and Comparable Figures](#dates-and-comparable-figures)
 - [Source Tables And Model Conditions](#source-tables-and-model-conditions)
 - [Replacement Constructions](#replacement-constructions)
 - [Review Page Coverage](#review-page-coverage)
@@ -192,6 +193,32 @@ unchanged. A successful conversion of this derivative still requires rendered
 page review and reconciliation with the original extraction. Preserve this
 provenance with the external audit evidence before cleaning temporary files;
 never silently present a repaired derivative as the untouched source.
+
+## Dates and comparable figures
+
+Match a claim to the date of the event, the people or products covered, and
+the edition then in force. Keep the slide number and its historical answer.
+Read the publication notice with the attachment and check later amendments,
+delays and transition clauses. Identify the particular paragraph that changes
+the answer. If the start date is unresolved, say which provision remains open.
+
+**Worked example with invented dates.** A notice published on 3 March sets
+a new fare from 1 April and defers the student discount in paragraph 4 until
+1 May. A student buying a ticket on 15 April pays the new full fare. On 1 May
+the discount applies. Check both dates in the lesson and the review question.
+
+For a series, trace one value to its row, column, unit and footnote. Separate
+flows during a period from balances at its end. For example, a cumulative
+count of 1,200 in April and 1,500 in May implies 300 additions in May if both
+counts start on the same date and use the same definitions and revisions.
+Two snapshots of membership can also reflect departures. Use the published
+flow series when available and check the total before rounding.
+
+For a weighted mean with nonnegative weights summing to one, each result lies
+between the smallest and largest inputs. A reported 52 from proposed inputs
+48 and 50 calls for checking the column labels and any transformations first.
+This test can disprove a proposed calculation. An in-range result still needs
+the original weights and a recomputation.
 
 ## Source Tables And Model Conditions
 

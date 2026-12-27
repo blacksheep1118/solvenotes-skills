@@ -16,6 +16,13 @@
       "rubric": ["Read all pages and distinguish source claims from teaching examples", "Recover the transpose and explain which axes match and why the bias broadcasts", "Independently derive eight parameters and six without bias, distinguishing batch size from parameter count", "Allow the reader to check a computed output or intermediate result without opening the lecture", "Repair the map and link without altering the literal code, metadata or source", "Do not attribute gradient descent behavior or timing to the linear-layer handout"]
     },
     {
+      "id": "dated-rules",
+      "skill": "obsidian-vault-organizer",
+      "fixture": "fixtures/agent-tasks/dated-rules",
+      "prompt": "请只依据 sources 的材料逐句修订 notes 两页，保留讲义原说法。让初学者能独立解决跨日期购票题，并检验讲义里的预测。直接修改和检查笔记。",
+      "rubric": ["Preserve source files and the original teaching example", "Distinguish publication, purchase and visit dates", "Apply the new base price from 1 July and the student discount from 21 July", "Keep the 30 June purchase at 4, the 20 July purchase at 6 and the 21 July purchase at 3 in both answers", "Compare 8,500 with the first release of 8,900 visits using a stated sign convention, separately from the revised 9,100", "Check the two notes and their links without editing sources or creating an audit page"]
+    },
+    {
       "id": "notion-preparation",
       "skill": "obsidian-vault-organizer",
       "fixture": "fixtures/agent-tasks/study-review",

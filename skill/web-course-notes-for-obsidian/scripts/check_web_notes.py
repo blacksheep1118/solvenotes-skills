@@ -24,7 +24,6 @@ except ImportError:
 
 RESIDUE_RE = re.compile(r"(status:\s*scaffold|待补充|TODO|To complete)", re.I)
 SKIPPED_RE = re.compile(r"\b(skipped|inaccessible)\b|不可访问|跳过")
-DIRECT_RESOURCE_KINDS = {"book", "book_pdf", "pdf", "slides", "transcript"}
 READING_LIST_KINDS = {"book_or_chapter", "book", "book_pdf", "pdf"}
 MARKDOWN_ESCAPABLE_PUNCTUATION = frozenset(r'''!"#$%&'()*+,-./:;<=>?@[\]^_`{|}~''')
 ENTRY_MAP_RE = re.compile(

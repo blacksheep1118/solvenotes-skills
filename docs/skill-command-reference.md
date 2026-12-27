@@ -57,7 +57,7 @@ form `--publish --notes-dir /path/to/notes` creates a new scaffold directly in t
 vault; use it only when the user explicitly wants an in-vault draft and the vault
 permits that layout.
 
-Direct PDF, PPT, transcript, and book URLs are inventoried without parsing binary content as HTML. Once a permitted source becomes a local PPT/PPTX/PDF file, hand it to `ppt-to-md-for-obsidian`.
+The collector records direct PDF, slide, transcript, book, document (`.doc`, `.docx`, `.docm`, `.odt`) and spreadsheet (`.xls`, `.xlsx`, `.xlsm`, `.xlsb`, `.ods`) URLs without reading the attachment body. It uses the URL path, including mixed-case suffixes. A query string or a download endpoint without a matching suffix needs manual inspection. `recorded` confirms inventory only. Check access and the actual file type separately before using the contents. Once a permitted source becomes a local PPT/PPTX/PDF file, hand it to `ppt-to-md-for-obsidian`.
 
 ## Local PPT, PPTX, PDF Courseware, And Research Papers
 

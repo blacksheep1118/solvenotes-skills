@@ -37,7 +37,7 @@ Use this skill when the starting point is a URL, web source, or local HTML. Keep
 
 ## Quick Start
 
-1. Classify each URL as course, video, slide/PPT, PDF, book/chapter, reading list, or mixed catalog.
+1. Classify each source, including linked documents and spreadsheets. A recorded attachment needs a separate content check. Compare a notice with its attachments before explaining when a rule applies.
 2. Build `source_manifest.md` before drafting notes, including access status and what each source contributes.
 3. Choose the target category by inspecting nearby folders and notes when a notes directory is provided.
 4. Expand scaffolds into detailed source-linked notes only after accessible content has been read or extracted.

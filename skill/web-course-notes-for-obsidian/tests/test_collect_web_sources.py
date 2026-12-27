@@ -64,10 +64,10 @@ def test_collect_sources_from_local_html_fixture():
 
 
 def test_collect_sources_accepts_direct_pdf_url_without_reading_binary(monkeypatch):
-    def fail_read(source_url: str, timeout: float = 15.0) -> str:
-        raise AssertionError("direct PDF URL should not be parsed as HTML")
+    def fail_read(*args, **kwargs):
+        pytest.fail("direct PDF URL should not be parsed as HTML")
 
-    monkeypatch.setattr(collect_web_sources, "read_source", fail_read)
+    monkeypatch.setattr(collect_web_sources, "read_source_with_metadata", fail_read)
 
     pages = collect_sources(["https://example.com/papers/Zhu_From_Noise_Modeling_CVPR_2016_paper.pdf"])
 
@@ -81,6 +81,55 @@ def test_collect_sources_accepts_direct_pdf_url_without_reading_binary(monkeypat
     manifest = build_manifest(pages)
     assert "| pdf | Zhu From Noise Modeling CVPR 2016 paper | https://example.com/papers/Zhu_From_Noise_Modeling_CVPR_2016_paper.pdf |" in manifest
     assert "| pdf | Zhu From Noise Modeling CVPR 2016 paper | https://example.com/papers/Zhu_From_Noise_Modeling_CVPR_2016_paper.pdf | recorded | recorded |  | https://example.com/papers/Zhu_From_Noise_Modeling_CVPR_2016_paper.pdf |" in manifest
+
+
+@pytest.mark.parametrize(
+    ("suffix", "kind"),
+    [
+        ("doc", "document"), ("DOCX", "document"), ("docm", "document"), ("odt", "document"),
+        ("xls", "spreadsheet"), ("XLSX", "spreadsheet"), ("xlsb", "spreadsheet"),
+        ("xlsm", "spreadsheet"), ("ods", "spreadsheet"), ("pptm", "slides"),
+    ],
+)
+def test_office_attachment_is_recorded_without_html_fetch(monkeypatch, suffix: str, kind: str):
+    def fail_read(*args, **kwargs):
+        pytest.fail("direct attachments must not be fetched as HTML")
+
+    monkeypatch.setattr(collect_web_sources, "read_source_with_metadata", fail_read)
+    url = f"https://example.org/files/annual%2E{suffix}?version=2#part"
+    page = collect_page(url)
+    assert page.kind == kind
+    assert page.access_status == page.access_class == "recorded"
+    assert page.http_status is None and not page.links
+    assert page.original_source == url and page.url == normalize_url(url)
+    learning = build_manifest([page]).split("## Learning Resources")[1].split("## Provenance Helpers")[0]
+    assert f"| {kind} | annual | {page.url} | recorded | recorded |" in learning
+
+
+def test_office_links_survive_unlabelled_and_ambiguous_catalog_entries(tmp_path: Path):
+    catalog = tmp_path / "catalog.html"
+    catalog.write_text(
+        '<title>Notices</title><a href="rules.docx"></a>'
+        '<a href="https://example.org/api/funds.xlsx?v=2">API endpoint</a>'
+        '<a href="https://example.org/slides/scope.ODT">Transcript</a>'
+        '<a href="table.xls.html?src=sheet.xlsx">Introduction</a>',
+        encoding="utf-8",
+    )
+    page = collect_page(str(catalog))
+    assert [link.kind for link in page.links] == ["document", "spreadsheet", "document", "web_page"]
+    assert not any(link.provenance_only for link in page.links)
+    assert page.links[0].url == (tmp_path / "rules.docx").as_uri()
+    resources = build_manifest([page]).split("## Learning Resources")[1].split("## Provenance Helpers")[0]
+    assert resources.count("| listed | listed |") == 4
+
+
+def test_local_office_attachment_is_never_parsed_as_markup(tmp_path: Path):
+    source = tmp_path / "附表.xlsx"
+    source.write_bytes(b"PK\x03\x04<title>Page</title><a href='ghost'>Ghost</a>")
+    page = collect_page(str(source), max_bytes=4)
+    assert (page.title, page.kind, page.access_status, page.links) == ("附表", "spreadsheet", "recorded", ())
+    missing = collect_web_sources.collect_source(str(tmp_path / "missing.doc"))
+    assert (missing.kind, missing.access_status) == ("document", "inaccessible")
 
 
 def test_collect_sources_preserves_inaccessible_source_in_manifest(tmp_path: Path):

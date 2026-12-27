@@ -15,7 +15,8 @@ Read before extracting or drafting source-backed notes. This procedure supplemen
 - When chapter numbering or source names have shifted, repair the existing frontmatter and manifest target rather than adding a second mapping, audit paragraph, or reviewer note. A manifest row must point to the note that owns the source's subject.
 - Separate source fact, course-era convention, empirical observation, and generated teaching example. Put the scope beside the claim: dataset, metric, hardware, market/board, clinical population, date, software version, or tokenizer version.
 - Replace unsupported absolutes (`首次`, `完全解决`, `必然`, `保证`, `最强`) with the narrowest source-backed statement. Preserve a priority claim only when the cited paper or official record supports it at a locatable passage.
-- Treat high-risk domains as date/versioned content. Verify medical thresholds and medication routes, financial settlement and trading rules, and API/DBMS behavior against an authoritative source before presenting them as current.
+- Treat high-risk domains as date/versioned content. Verify medical thresholds and medication routes, financial settlement and trading rules, and API/DBMS behavior against an authoritative source before presenting them as current. For rules, time series or forecasts, follow [Dates and comparable figures](validation.md#dates-and-comparable-figures) to check the notice, attachment and calculation together.
+
 ## Semantic Correctness Gate
 
 Treat formulas, definitions, algorithms, examples, and paper conclusions as claims that need semantic review, not just Markdown or LaTeX syntax checks.

@@ -4,6 +4,8 @@ All notable changes to this repository are documented here.
 
 ## Unreleased
 
+- Record direct document and spreadsheet links without parsing attachments as HTML. Preserve unlabelled downloads in learning resources. Add worked checks for effective dates, comparable figures and superseded course material.
+
 - Add `--per-link-source-url` to check reading lists against each detail note's primary source. Cross-references in indexes and other lessons can no longer hide a missing note in this mode. Both matching modes read each note once.
 
 - Add optional numeric input review to the read-only Python inventory. Locate scalar type references and object conversions, then test whether unit-bearing values can be mistaken for counts or labels.
