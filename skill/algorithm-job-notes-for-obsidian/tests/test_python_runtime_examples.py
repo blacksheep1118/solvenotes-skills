@@ -235,6 +235,72 @@ def test_main_requires_explicit_review_confirmation(
     assert "executed=0" in output
 
 
+def test_numeric_input_review_reports_locations_without_imports_or_execution(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def unexpected(*_args, **_kwargs):
+        pytest.fail("a numeric review must not probe packages or execute note code")
+
+    monkeypatch.setattr(runtime_examples, "probe_requirement", unexpected)
+    monkeypatch.setattr(runtime_examples, "run_capture", unexpected)
+    body = (
+        "### Review\n"
+        "<!-- runnable: python-e2e requires=python,numpy -->\n"
+        "```python\n"
+        "import numpy as xp\n"
+        "from numbers import Real as Scalar\n"
+        "from numpy import array as make, integer as Index\n"
+        "raise AssertionError('private draft')\n"
+        "types = (xp.integer, xp.signedinteger, Scalar)\n"
+        "if isinstance(x, Index): pass\n"
+        "labels = make(x, dtype=object)\n"
+        "values = xp.asarray(\n"
+        "    arr, xp.object_)\n"
+        "copy = values.astype('O')\n"
+        "regular = xp.array(arr, dtype=xp.int64)\n"
+        "text = 'xp.asarray(arr, object), xp.integer'\n"
+        "# xp.asarray(x, dtype=object)\n"
+        "```\n"
+        "```python\nxp.asarray(x, object)\n```\n"
+    )
+    write_note(tmp_path, body)
+    args = ["--root", str(tmp_path), "--list-marked"]
+    assert runtime_examples.main(args) == 0
+    assert "INPUT " not in capsys.readouterr().out
+    assert runtime_examples.main([*args, "--review-numeric-inputs"]) == 0
+    output = capsys.readouterr().out
+    assert [line for line in output.splitlines() if line.startswith("INPUT ")] == [
+        "INPUT example.md:8 check=scalar-type",
+        "INPUT example.md:9 check=scalar-type",
+        "INPUT example.md:10 check=object-cast",
+        "INPUT example.md:11 check=object-cast",
+        "INPUT example.md:13 check=object-cast",
+    ]
+    assert "private draft" not in output
+    assert "marked_blocks=1 executed=0 failures=0" in output
+
+
+def test_numeric_input_review_keeps_failures_and_repeated_blocks(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    marker = "<!-- runnable: python-e2e requires=python -->\n```py\n"
+    block = marker + "import numbers\nassert isinstance(x, numbers.Integral)\n```\n"
+    write_note(tmp_path, block * 2 + marker + "return 1\n```\n")
+    args = ["--root", str(tmp_path), "--list-marked", "--review-numeric-inputs"]
+    assert runtime_examples.main(args) == 1
+    output = capsys.readouterr().out
+    assert "INPUT example.md:4 check=scalar-type" in output
+    assert "INPUT example.md:9 check=scalar-type" in output
+    assert "marked_blocks=3 executed=0 failures=1" in output
+
+
+@pytest.mark.parametrize("mode", [[], ["--reviewed-local-code"], ["--list-fences", "note.md"]])
+def test_numeric_input_review_needs_inventory(tmp_path: Path, mode: list[str]) -> None:
+    with pytest.raises(SystemExit) as error:
+        runtime_examples.main(["--root", str(tmp_path), "--review-numeric-inputs", *mode])
+    assert error.value.code == 2
+
+
 def test_inventory_never_probes_or_executes(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:

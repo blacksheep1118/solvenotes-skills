@@ -100,7 +100,9 @@ Before editing, separate facts, local conventions, and assumptions:
 - Read [Python validation](references/python-runtime-validation.md) before
   checking `python-e2e` examples. Use `--list-fences NOTE` for a read-only
   inventory of the saved examples across languages. Use `--list-marked` for
-  static Python checks without probing installed packages. Run only reviewed
+  static Python checks without probing installed packages. When checking
+  labels, widths or other numeric inputs, add `--review-numeric-inputs` to
+  locate broad scalar types and object conversions. Run only reviewed
   examples within the requested scope. If training is excluded, keep fitting
   and parameter updates out of every check. Ordinary Python fences remain
   syntax-only.

@@ -4,6 +4,7 @@
 
 - [Reviewing examples in multiple languages](#reviewing-examples-in-multiple-languages)
 - [Inventory before execution](#inventory-before-execution)
+- [Checking numeric inputs](#checking-numeric-inputs)
 - [Reading a partial run](#reading-a-partial-run)
 - [Trust boundary](#trust-boundary)
 - [Validated direct-dependency baseline](#validated-direct-dependency-baseline)
@@ -79,6 +80,43 @@ verify the copies and list the directory again. Confirm all locations and
 dependencies before substituting `--reviewed-local-code` for `--list-marked`.
 Report the exact subset and counts. Only the full reviewed runtime profile
 below can establish a whole-vault runtime result.
+
+## Checking numeric inputs
+
+To find examples where a value can lose its units, request line numbers
+during the static inventory.
+
+```bash
+python3 "$SKILL_ROOT/scripts/check_python_runtime_examples.py" \
+  --root /absolute/path/to/notes --list-marked --review-numeric-inputs
+```
+
+An `INPUT` line gives the file, one-based Markdown line and a check to make.
+For a multiline conversion the line points to the start of the call.
+
+- `scalar-type` locates references to broad NumPy integer or number types
+  and abstract numeric classes such as `numbers.Real`. For a count, try `np.int64(1)`,
+  `True` and `np.timedelta64(1, "ns")`. Only the first denotes one item.
+  In NumPy 1.26.4 the duration passes an `np.integer` check at runtime.
+  [Static typing](https://numpy.org/doc/stable/reference/typing.html)
+  treats this hierarchy differently.
+- `object-cast` locates explicit object dtypes in `np.array`, `np.asarray`,
+  `np.asanyarray` and `.astype`. In NumPy 1.26.4 a list containing a NumPy
+  duration keeps its scalar when converted to an object array. A
+  `timedelta64[ns]` array converted to object can yield Python integers.
+  Check the original dtype before conversion. Compare the NumPy
+  [conversion table](https://numpy.org/doc/stable/reference/arrays.datetime.html)
+  for other units.
+
+Review each site's input contract. For an integer array, dtype kinds `i`
+and `u` identify signed and unsigned integers. For a mixed list, inspect
+the individual values before coercion. Include the expected valid case
+and the input that used to slip through in a regression test.
+
+These hints include guarded uses. They leave the inventory exit status
+unchanged. The scan recognizes simple import aliases within a fence.
+It does not resolve scope, shadowed names, computed dtypes or wrapper
+calls. It cannot certify an input check or authorize execution.
 
 ## Reading a partial run
 

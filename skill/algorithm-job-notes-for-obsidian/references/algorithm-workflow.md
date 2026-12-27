@@ -84,6 +84,12 @@ the version or source lines and give one case where the answers differ.
   to be zero after cancellation, justify an absolute error bound from the
   operands and test signs on both sides. Preserve the failed input and
   rerun the same case after a fix.
+- **Keep units visible.** In NumPy 1.26.4, `np.timedelta64(2, "ns")`
+  passes `isinstance(x, np.integer)` and converts to `2`. An image classifier
+  should reject this duration even if class 2 exists. Test a duration as a
+  scalar, a list element and an array element alongside a valid `np.int64`.
+  Check the [numeric input inventory](python-runtime-validation.md#checking-numeric-inputs)
+  before deciding where the conversion happens.
 - **Check precision at the first operation.** Compare intervals `[2046, 2048]` and `[2048, 2050]`. All four endpoints fit binary16. Their midpoints differ by two, but rounding 2049 to the nearest even representable value gives 2048. The displacement divided by the width changes from 1 to 0.5. Widen the endpoints before computing the midpoints. Widening the final answer preserves the error.
 - **Check both axes of a conversion.** To split a combined matrix with columns for state then input, try a state of width 2 and an input of width 3. Assign a different value to each gate, permute the output rows, split the columns and account for the bias once. Compare all pre-activation values on fixed inputs. Zero inputs can hide a swapped gate. An inverse conversion can repeat the same mistake and still pass a round trip.
 - **Audit time and aggregation.** An event at time 3 that becomes visible

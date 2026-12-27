@@ -335,6 +335,54 @@ def reports_skip(payload: bytes) -> bool:
     return False
 
 
+def numeric_input_sites(tree: ast.AST) -> list[tuple[int, str]]:
+    """Index review sites, including guarded ones. Never evaluate expressions."""
+    modules = {"numpy", "numbers"}
+    imports: dict[str, str] = {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                if alias.name in modules:
+                    imports[alias.asname or alias.name] = alias.name
+        elif isinstance(node, ast.ImportFrom) and not node.level and node.module in modules:
+            for alias in node.names:
+                imports[alias.asname or alias.name] = f"{node.module}.{alias.name}"
+
+    def name(expr: ast.AST) -> str:
+        if isinstance(expr, ast.Name):
+            return imports.get(expr.id, expr.id)
+        if isinstance(expr, ast.Attribute) and isinstance(expr.value, ast.Name):
+            return f"{imports.get(expr.value.id, expr.value.id)}.{expr.attr}"
+        return ""
+
+    broad_types = {
+        "numpy.integer", "numpy.signedinteger", "numpy.number",
+        "numbers.Integral", "numbers.Real", "numbers.Rational",
+        "numbers.Complex", "numbers.Number",
+    }
+    sites: set[tuple[int, str]] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Name, ast.Attribute)) and name(node) in broad_types:
+            sites.add((node.lineno, "scalar-type"))
+        if not isinstance(node, ast.Call):
+            continue
+        if name(node.func) in {"numpy.asarray", "numpy.asanyarray", "numpy.array"}:
+            index = 1
+        elif isinstance(node.func, ast.Attribute) and node.func.attr == "astype":
+            index = 0
+        else:
+            continue
+        dtype = next((kw.value for kw in node.keywords if kw.arg == "dtype"), None)
+        if dtype is None and len(node.args) > index:
+            dtype = node.args[index]
+        if dtype is not None and (
+            name(dtype) in {"object", "numpy.object_"}
+            or isinstance(dtype, ast.Constant) and dtype.value in ("O", "object")
+        ):
+            sites.add((node.lineno, "object-cast"))
+    return sorted(sites)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, required=True, help="notes vault root")
@@ -348,6 +396,11 @@ def main(argv: list[str] | None = None) -> int:
         "--fail-on-skip",
         action="store_true",
         help="return a nonzero status if a reviewed example reports SKIP or SKIP:",
+    )
+    parser.add_argument(
+        "--review-numeric-inputs",
+        action="store_true",
+        help="with --list-marked, locate broad scalar types and explicit object array conversions",
     )
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument(
@@ -367,6 +420,8 @@ def main(argv: list[str] | None = None) -> int:
         help="confirm that every marked block was manually reviewed and is trusted",
     )
     args = parser.parse_args(argv)
+    if args.review_numeric_inputs and not args.list_marked:
+        parser.error("--review-numeric-inputs requires --list-marked")
     if args.fail_on_skip and not args.reviewed_local_code:
         parser.error("--fail-on-skip requires --reviewed-local-code")
     if args.list_fences is not None:
@@ -408,6 +463,9 @@ def main(argv: list[str] | None = None) -> int:
             tree = ast.parse(code, filename=label, type_comments=True)
             # Parsing alone accepts statements such as a module-level return.
             compile(tree, label, "exec", dont_inherit=True)
+            if args.review_numeric_inputs:
+                for offset, kind in numeric_input_sites(tree):
+                    print(f"INPUT {path.relative_to(args.root)}:{line + offset} check={kind}")
         except SyntaxError as error:
             failures.append(f"{label}: {error.msg} (line {error.lineno})")
         except (ValueError, OverflowError) as error:

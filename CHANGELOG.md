@@ -4,6 +4,8 @@ All notable changes to this repository are documented here.
 
 ## Unreleased
 
+- Add optional numeric input review to the read-only Python inventory. Locate scalar type references and object conversions, then test whether unit-bearing values can be mistaken for counts or labels.
+
 - Catch repeated fragments after unmarked TeX equations. Add optional formula review with line numbers and flag ambiguous Chinese dimension divisibility for manual review. Keep hypothetical correctness clauses separate from adjacent claims. Add fixed-input checks for rounding before a decision and for layout conversions.
 
 - Match web URLs in note metadata to linked web manifest rows. Frontmatter sync now keeps these URLs and respects nested manifests. Local file checks ignore web titles formatted as code.
