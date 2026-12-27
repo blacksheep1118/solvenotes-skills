@@ -68,6 +68,7 @@ class PptxExtractionResult:
     media_objects: int
     metafile_slides: tuple[int, ...] = ()
     baseline_slides: tuple[int, ...] = ()
+    ole_slides: tuple[int, ...] = ()
 
 
 def metafile_warning(slides: tuple[int, ...]) -> str:
@@ -84,6 +85,15 @@ def baseline_warning(slides: tuple[int, ...]) -> str:
         f"Raised or lowered text on slides {numbers}. "
         "Plain text can merge exponents and indices with adjacent characters. "
         "Check the original slide before using the formula."
+    )
+
+
+def ole_warning(slides: tuple[int, ...]) -> str:
+    numbers = ", ".join(str(n) for n in slides)
+    return (
+        f"OLE objects on slides {numbers}. "
+        "Check the original table, equation or document against its preview. "
+        "The extractor does not expand embedded objects or follow links."
     )
 
 
@@ -209,6 +219,7 @@ def extraction_header(
     media_objects: int,
     metafile_slides: tuple[int, ...] = (),
     baseline_slides: tuple[int, ...] = (),
+    ole_slides: tuple[int, ...] = (),
 ) -> list[str]:
     lines = [
         f"# Extracted PPTX Text: {path.name}",
@@ -239,6 +250,8 @@ def extraction_header(
         lines.extend([metafile_warning(metafile_slides), ""])
     if baseline_slides:
         lines.extend([baseline_warning(baseline_slides), ""])
+    if ole_slides:
+        lines.extend([ole_warning(ole_slides), ""])
     return lines
 
 
@@ -415,10 +428,13 @@ def _extract_pptx_with_zip_payload(
         media_objects = 0
         metafile_slides: list[int] = []
         baseline_slides: list[int] = []
+        ole_slides: list[int] = []
         for idx, slide_name in enumerate(slide_names, start=1):
             root = ET.fromstring(archive.read(slide_name))
             if _has_metafile(root, _internal_targets(archive, slide_name, "image")):
                 metafile_slides.append(idx)
+            if root.find(".//p:oleObj", NS) is not None:
+                ole_slides.append(idx)
             if _has_shifted_text(root):
                 baseline_slides.append(idx)
             records = []
@@ -468,6 +484,7 @@ def _extract_pptx_with_zip_payload(
         media_objects=media_objects,
         metafile_slides=tuple(metafile_slides),
         baseline_slides=tuple(baseline_slides),
+        ole_slides=tuple(ole_slides),
     )
     out.extend(rendered_slides)
     return PptxExtractionResult(
@@ -479,6 +496,7 @@ def _extract_pptx_with_zip_payload(
         media_objects=media_objects,
         metafile_slides=tuple(metafile_slides),
         baseline_slides=tuple(baseline_slides),
+        ole_slides=tuple(ole_slides),
     )
 
 
@@ -533,6 +551,7 @@ def extract_pptx_result(
         media_objects = 0
         metafile_slides: list[int] = []
         baseline_slides: list[int] = []
+        ole_slides: list[int] = []
 
         for idx, slide in enumerate(prs.slides, start=1):
             images = {
@@ -542,6 +561,8 @@ def extract_pptx_result(
             }
             if _has_metafile(slide.element, images):
                 metafile_slides.append(idx)
+            if slide.element.find(".//p:oleObj", NS) is not None:
+                ole_slides.append(idx)
             if _has_shifted_text(slide.element):
                 baseline_slides.append(idx)
             records = []
@@ -597,6 +618,7 @@ def extract_pptx_result(
             media_objects=media_objects,
             metafile_slides=tuple(metafile_slides),
             baseline_slides=tuple(baseline_slides),
+            ole_slides=tuple(ole_slides),
         )
         out.extend(rendered_slides)
         return PptxExtractionResult(
@@ -608,6 +630,7 @@ def extract_pptx_result(
             media_objects=media_objects,
             metafile_slides=tuple(metafile_slides),
             baseline_slides=tuple(baseline_slides),
+            ole_slides=tuple(ole_slides),
         )
     except Exception as exc:
         raise PptxExtractionError(original_path, "PPTX package could not be parsed") from exc

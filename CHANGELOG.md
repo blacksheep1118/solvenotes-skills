@@ -4,6 +4,8 @@ All notable changes to this repository are documented here.
 
 ## Unreleased
 
+- Flag slide numbers for embedded and linked OLE objects in both PPTX extraction backends and the pipeline manifest. Include captions and a worked check for conflicting table cells in the review workflow.
+
 - Record direct document and spreadsheet links without parsing attachments as HTML. Preserve unlabelled downloads in learning resources. Add worked checks for effective dates, comparable figures and superseded course material.
 
 - Add `--per-link-source-url` to check reading lists against each detail note's primary source. Cross-references in indexes and other lessons can no longer hide a missing note in this mode. Both matching modes read each note once.

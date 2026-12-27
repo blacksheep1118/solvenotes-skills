@@ -117,7 +117,7 @@ If only a dry run or audit was requested, report planned changes and validation 
 
 - `references/source-workflow.md`: extraction fallbacks, semantic correctness, coverage ownership, and detailed checks.
 - `references/platform-workflow.md`: host-independent execution, output profiles, and portable export preparation.
-- `scripts/extract_pptx_text.py`: extract ordered text, tables, and notes from `.pptx` files.
+- `scripts/extract_pptx_text.py`: extract ordered text, tables, and notes from `.pptx` files. Check the listed slides for OLE objects whose contents need separate inspection.
 - `scripts/convert_ppt_to_pptx.py`: convert legacy `.ppt` files to `.pptx` with LibreOffice.
 - `scripts/extract_legacy_ppt_text.py`: extract best-effort OLE/CFB text records from legacy `.ppt` files when LibreOffice conversion is unavailable or fails.
 - `scripts/extract_pdf_text.py`: extract raw text from `.pdf` courseware or papers with backend fallback and extraction metadata.

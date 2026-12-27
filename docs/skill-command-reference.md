@@ -71,6 +71,8 @@ python3 skill/ppt-to-md-for-obsidian/scripts/extract_pptx_text.py \
   --out "$RUN_TMP/extracted.md"
 ```
 
+The extraction header and pipeline manifest list slides containing OLE markers. Check those slides for tables or equations that appear only in an embedded or linked document. The extractor reports slide numbers without expanding those objects or opening links.
+
 Convert a legacy PPT with LibreOffice, then extract the resulting PPTX:
 
 ```bash

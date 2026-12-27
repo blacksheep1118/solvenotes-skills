@@ -595,6 +595,72 @@ def test_pipeline_records_shifted_text_without_media(tmp_path: Path):
     assert "exponents and indices" in manifest
 
 
+def make_ole_deck(path: Path) -> None:
+    from io import BytesIO
+
+    from pptx import Presentation
+    from pptx.util import Inches
+
+    deck = Presentation()
+    for title in ["Table caption", "Plain"]:
+        slide = deck.slides.add_slide(deck.slide_layouts[6])
+        slide.shapes.add_textbox(0, 0, Inches(3), Inches(1)).text = title
+        if title == "Table caption":
+            for i in (1, 2):
+                slide.shapes.add_ole_object(
+                    BytesIO(b"private-cell"), "Word.Document.12", 0, Inches(i)
+                )
+    ids = deck.slides._sldIdLst
+    ids.append(ids[0])
+    deck.save(path)
+
+
+@pytest.mark.parametrize("mode", ["python", "no-placeholders", "zip"])
+def test_ole_warning_keeps_caption_in_visible_order(tmp_path: Path, mode):
+    path = tmp_path / "table.pptx"
+    make_ole_deck(path)
+    result = (
+        extract_pptx_with_zip_result(path)
+        if mode == "zip"
+        else extract_pptx_result(path, include_media_placeholders=mode == "python")
+    )
+    assert result.blank_slides == 0 and result.partial == (mode == "zip")
+    assert result.ole_slides == (2,)
+    assert result.markdown.count("OLE objects on slides 2.") == 1
+    assert "## Slide 2: Table caption" in result.markdown
+    assert "private-cell" not in result.markdown
+
+
+@pytest.mark.parametrize("kind", ["link", "embed", "unused"])
+def test_ole_marker_handles_missing_targets_and_ignores_unused_parts(tmp_path, kind):
+    path = tmp_path / "shapes.pptx"
+    write_required_package(path)
+    marker = "" if kind == "unused" else f'<p:oleObj><p:{kind}/></p:oleObj>'
+    slide = (
+        f'<p:sld xmlns:p="{extractor.NS["p"]}"><p:cSld><p:spTree><p:grpSp>'
+        f'<p:graphicFrame>{marker}</p:graphicFrame></p:grpSp></p:spTree></p:cSld></p:sld>'
+    )
+    with ZipFile(path, "a") as archive:
+        archive.writestr("ppt/slides/slide1.xml", slide)
+        archive.writestr("ppt/embeddings/oleObject1.bin", b"private-cell")
+    result = extract_pptx_with_zip_result(path)
+    assert result.ole_slides == (() if kind == "unused" else (1,))
+    assert ("OLE objects" in result.markdown) == (kind != "unused")
+    assert "private-cell" not in result.markdown
+
+
+def test_pipeline_records_ole_slides_in_manifest(tmp_path: Path):
+    from scripts.ppt_to_obsidian_pipeline import PipelineConfig, run
+
+    path = tmp_path / "embedded.pptx"
+    make_ole_deck(path)
+    out = tmp_path / "out"
+    run(PipelineConfig(source=path, output_dir=out))
+    manifest = (out / "pipeline_manifest.md").read_text(encoding="utf-8")
+    assert manifest.count("OLE objects on slides 2.") == 1
+    assert "private-cell" not in manifest
+
+
 def make_grid_deck(path: Path):
     from pptx import Presentation
     from pptx.util import Inches
