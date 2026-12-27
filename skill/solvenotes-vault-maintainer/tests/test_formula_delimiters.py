@@ -116,3 +116,51 @@ def test_both_checkers_report_only_real_unbalanced_display_pairs(
     delimiter_issues = [issue for issue in payload["issues"] if "unbalanced" in issue]
     assert len(delimiter_issues) == int(unbalanced)
     assert status == int(unbalanced)
+
+
+def test_repeated_fragment_of_an_unmarked_equation_is_an_issue(tmp_path, monkeypatch, capsys):
+    note = tmp_path / "lesson.md"
+    note.write_text(
+        "Before\n$$\nx=1\n$$\n\n" + r"u'_i=k_i u_i,\qquad v'_i=k_i v_i+\beta_i." + "\nu'_i=k_i u_i,\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(check_formulas, "markdown_files", lambda: [note])
+    monkeypatch.setattr(check_formulas, "rel", lambda path: path.name)
+    monkeypatch.setattr(sys, "argv", [check_formulas.__file__, "--json"])
+    assert check_formulas.main() == 1
+    result = json.loads(capsys.readouterr().out)
+    assert result["formula_blocks"] == 1
+    assert result["formula_issues"] == 1
+    assert "lesson.md:6" in result["issues"][0]
+    assert "repeated" in result["issues"][0]
+
+
+def test_unmarked_equations_are_reviewed_in_context(tmp_path, monkeypatch, capsys):
+    note = tmp_path / "example.md"
+    # Keep line numbers even across metadata, code, inline math and displays.
+    equation = r"a_j=\frac{x_j}{2}"
+    body = [
+        "---", "title: Example", "---", "$" + equation + "$",
+        "$$", equation, "$$", "`" + equation + "`", "~~~tex", equation, "~~~",
+        "    " + equation, "$$" + equation + "$$", equation, "b=4",
+        r"c=\sqrt{7}", r"d=\text{a path}", r"e=C:\scripts\frac.py",
+        "$$", "e=f", "$$", r"$S\$$", "<!--", equation, "-->",
+        r"\[", equation, r"\]", "y=2", "`command` and text",
+    ]
+    note.write_text("\n".join(body), encoding="utf-8")
+    monkeypatch.setattr(check_formulas, "markdown_files", lambda: [note])
+    monkeypatch.setattr(check_formulas, "rel", lambda path: path.name)
+    monkeypatch.setattr(sys, "argv", [check_formulas.__file__, "--json", "--review-math"])
+    assert check_formulas.main() == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["formula_blocks"] == 3
+    assert result["formula_issues"] == 0
+    assert result["math_review_count"] == 2
+    assert [line.split(":")[1] for line in result["math_reviews"]] == ["14", "16"]
+
+
+def test_currency_and_display_boundaries_preserve_unrelated_candidates():
+    reviews = []
+    parts = split_block_math("$5 per month\n\ny=\\frac{1}{2}\n$$u=v$$\nx=\\sqrt{2}")
+    check_formulas.check_unmarked_math(parts, "lesson.md", [], reviews)
+    assert [line.split(":")[1] for line in reviews] == ["3", "5"]

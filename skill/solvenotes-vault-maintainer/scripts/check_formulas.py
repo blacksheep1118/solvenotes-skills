@@ -8,6 +8,7 @@ import json
 import re
 import sys
 
+from check_naturalness import mask_frontmatter
 from notes_utils import markdown_files, read_text, rel, split_block_math, text_without_code
 
 # Read the entire run so the last two slashes of a row break followed by
@@ -46,22 +47,69 @@ def block_formulas(text: str) -> list[str]:
     return parts[1::2] if len(parts) > 1 else []
 
 
+# Restrict review to simple assignments with a recognisable TeX command.
+# A plain expression such as x=3 can be intentional Markdown.
+ASSIGNMENT = re.compile(r"^[A-Za-z][A-Za-z0-9_{}^'()*+-]*\s*=(?!=)")
+TEX_MATH = re.compile(
+    r"(?<!\\)\\(?:(?:[dt]?frac|sqrt|binom)\s*\{|(?:sum|prod|int|q?quad)(?![a-zA-Z]))"
+)
+
+
+def check_unmarked_math(
+    parts: list[str], name: str, issues: list[str], reviews: list[str] | None
+) -> None:
+    """Inspect prose between displays while retaining physical line numbers."""
+    if not any(TEX_MATH.search(part) for part in parts[::2]):
+        return
+    prose = "".join(part if i % 2 == 0 else "\n" * part.count("\n") for i, part in enumerate(parts))
+    lines = mask_frontmatter(prose).splitlines()
+    closing = ""
+    for number, line in enumerate(lines, 1):
+        value = line.strip()
+        if closing == "$" and not value:
+            closing = ""
+        if closing:
+            if closing in value:
+                closing = ""
+            continue
+        # Also leave examples in alternative math delimiters and HTML comments alone.
+        if value == "$":
+            closing = "$"
+            continue
+        for opening, end in (("<!--", "-->"), (r"\[", r"\]"), (r"\(", r"\)")):
+            if value.startswith(opening) and end not in value[len(opening):]:
+                closing = end
+                break
+        if "$" in value or not ASSIGNMENT.match(value) or not TEX_MATH.search(value):
+            continue
+        following = lines[number].strip() if number < len(lines) else ""
+        if following.endswith(",") and "=" in following and value.startswith(following) and value != following:
+            issues.append(f"{name}:{number}: unmarked TeX equation with repeated prefix on line {number + 1}")
+        elif reviews is not None:
+            reviews.append(f"{name}:{number}: check delimiters around possible TeX equation")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--json", action="store_true", help="emit machine-readable JSON")
+    parser.add_argument(
+        "--review-math", action="store_true", help="include possible unmarked equations for manual review"
+    )
     args = parser.parse_args()
+    reviews = [] if args.review_math else None
 
     issues: list[str] = []
     formula_blocks = 0
     files_with_formulas = 0
     for path in markdown_files():
         text = read_text(path)
-        formulas = block_formulas(text)
+        parts = split_block_math(text_without_code(text))
+        formulas = parts[1::2]
+        check_unmarked_math(parts, rel(path), issues, reviews)
         if formulas:
             files_with_formulas += 1
         formula_blocks += len(formulas)
-        prose_text = text_without_code(text)
-        if (len(split_block_math(prose_text)) - 1) % 2:
+        if (len(parts) - 1) % 2:
             issues.append(f"{rel(path)}: unbalanced $$ delimiters")
         for idx, formula in enumerate(formulas, 1):
             if "�" in formula:
@@ -81,6 +129,8 @@ def main() -> int:
         "formula_issues": len(issues),
         "issues": issues[:100],
     }
+    if reviews is not None:
+        payload.update(math_review_count=len(reviews), math_reviews=reviews[:100])
     if args.json:
         print(json.dumps(payload, ensure_ascii=False, indent=2))
     else:
@@ -89,6 +139,10 @@ def main() -> int:
         print(f"formula_issues {len(issues)}")
         for issue in issues[:100]:
             print(f"ISSUE {issue}")
+        if reviews is not None:
+            print(f"math_review_count {len(reviews)}")
+            for review in reviews[:100]:
+                print(f"REVIEW {review}")
     return 1 if issues else 0
 
 

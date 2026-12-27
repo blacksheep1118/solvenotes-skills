@@ -17,7 +17,18 @@ from dataclasses import asdict, dataclass
 
 from notes_utils import infer_note_type, markdown_files, read_text, rel, remove_fenced_code
 
-TARGETS = ("首次提出", "必然", "完全", "解决", "保证", "显著提升")
+TARGETS = ("首次提出", "必然", "完全", "解决", "保证", "显著提升", "整除")
+# In Chinese, A 整除 B means B is a multiple of A. A tiling argument
+# often intends the opposite direction. Keep the decision with the reader.
+DIMENSION_BEFORE = re.compile(
+    r"(?:高宽|宽高|图像高度|图像宽度|(?:输入|输出)?通道数|\$H\$\s*[和与、]\s*\$W\$)"
+    r"\s*(?:都|均|分别)?(?:能|可|应|必须|需要)?\s*$"
+)
+DIVISOR_AFTER = re.compile(r"\s*(?:\d|\$[^$]+\$|分组数|组数|窗口边长|图块边长|步幅|步长)")
+# In "即使输入完全正确，输出也可能有错" only the first clause is hypothetical.
+CORRECTNESS_PREMISE = re.compile(
+    r"(?:即使|哪怕|就算)(?:(?!仍|也|依然|照样|还是|总是|保证|完全)[^，,。；;！？?!|\n]){1,40}$"
+)
 SKIP_TYPES = {
     "agent_rule",
     "coverage_audit",
@@ -453,8 +464,18 @@ def audit_line(line: str, line_number: int, relative_file: str) -> list[Issue]:
     issues: list[Issue] = []
     for match in re.finditer("|".join(map(re.escape, TARGETS)), prose):
         term = match.group(0)
+        if term == "整除":
+            if DIMENSION_BEFORE.search(prose, 0, match.start()) and DIVISOR_AFTER.match(prose, match.end()):
+                issues.append(Issue(
+                    relative_file, line_number, term, _sentence(visible, match.start(), match.end()),
+                    "核对谁除以谁。把宽 24 分成宽 8 的块，24 除以 8 余数为 0，可写成“24 能被 8 整除”。",
+                    False, "review", "DIVISIBILITY_DIRECTION",
+                ))
+            continue
         prefix = prose[max(0, match.start() - 4) : match.start()]
         suffix = prose[match.end() : match.end() + 24]
+        if term == "完全" and re.match(r"正确\s*[，,]", suffix) and CORRECTNESS_PREMISE.search(prose, 0, match.start()):
+            continue
         if term == "完全" and (prefix.endswith(("不", "非", "没")) or suffix.startswith(("不", "无"))):
             continue
         if term == "完全" and not re.search(r"完全(?:解决|恢复|保证|提升|消除|避免|正确|可靠|无|没有)", prose[max(0, match.start() - 2) : match.end() + 12]):

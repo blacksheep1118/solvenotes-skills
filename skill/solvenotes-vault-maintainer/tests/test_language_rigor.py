@@ -441,3 +441,46 @@ def test_finite_set_and_limited_ability_have_different_scopes() -> None:
     assert audit_line("状态空间有限，严格递减保证过程终止。", 1, "doc.md") == []
     issue, = audit_line("处理能力有限，系统保证所有请求成功。", 2, "doc.md")
     assert issue.high_confidence
+
+
+def test_dimension_division_is_a_contextual_review_only():
+    for sentence in (
+        "若高宽都能整除 $p$，就能平铺。",
+        "图像宽度可整除 16 时不必补边。",
+        "输入通道数必须整除分组数。",
+        "若 $H$ 和 $W$ 都能整除 $P$，有多少块？",
+    ):
+        issue, = audit_line(sentence, 4, "lesson.md")
+        assert issue.line == 4 and issue.sentence == sentence
+        assert issue.term == "整除" and issue.category == "DIVISIBILITY_DIRECTION"
+        assert not issue.high_confidence and issue.confidence == "review"
+        assert "余数" in issue.suggestion
+
+    for sentence in (
+        "高宽都能被 $p$ 整除。",
+        "分组数应整除输入通道数。",
+        "$p$ 能整除高宽。",
+        "输入通道数不能整除时，先核对分组。",
+        "若高宽都能整除且不填充，需要几块？",
+        "用 `图像宽度可整除 16` 检索。",
+        "[[高宽都能整除 16|分块]]",
+    ):
+        assert not audit_line(sentence, 4, "lesson.md"), sentence
+
+    issues = audit_line("高宽都能整除 8。系统保证所有请求成功。", 7, "lesson.md")
+    assert [(i.term, i.high_confidence) for i in issues] == [("整除", False), ("保证", True)]
+
+
+def test_a_concessive_premise_does_not_hide_the_conclusion():
+    for start in ("即使", "哪怕", "就算"):
+        premise = start + "分组完全正确，"
+        assert audit_line(premise + "各组比例仍可能不同。", 6, "example.md") == []
+        for text in (
+            premise + "系统也保证所有请求成功。",
+            premise + "输出完全正确。",
+            "系统完全正确，" + premise + "也需要核对结果。",
+            start + "发生错误，系统也完全正确。",
+            start + "发生错误系统也完全正确，照常运行。",
+        ):
+            issue, = audit_line(text, 6, "example.md")
+            assert issue.high_confidence and issue.sentence == text
