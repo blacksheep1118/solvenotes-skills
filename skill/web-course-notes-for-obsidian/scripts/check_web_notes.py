@@ -13,10 +13,12 @@ import sys
 try:
     from .check_obsidian_links import COMMENT_SPAN_RE, text_without_code
     from .safe_io import ensure_safe_input_directory
+    from .skill_metadata import FRONTMATTER_RE, load_yaml_mapping
     from .url_identity import extract_url_identities, normalize_url
 except ImportError:
     from check_obsidian_links import COMMENT_SPAN_RE, text_without_code
     from safe_io import ensure_safe_input_directory
+    from skill_metadata import FRONTMATTER_RE, load_yaml_mapping
     from url_identity import extract_url_identities, normalize_url
 
 
@@ -348,8 +350,12 @@ def visible_markdown_text(text: str) -> str:
 
 
 def has_substantive_markdown_body(path: Path) -> bool:
-    text = path.read_text(encoding="utf-8", errors="replace")
-    lines = visible_markdown_text(text).splitlines()
+    text = path.read_text(encoding="utf-8-sig", errors="replace")
+    return _has_body(visible_markdown_text(text))
+
+
+def _has_body(visible: str) -> bool:
+    lines = visible.splitlines()
     in_frontmatter = bool(lines and lines[0].strip() == "---")
     for index, line in enumerate(lines):
         stripped = line.strip()
@@ -367,8 +373,10 @@ def has_substantive_markdown_body(path: Path) -> bool:
     return False
 
 
-def is_detail_note(path: Path) -> bool:
-    return not is_entry_map(path) and not is_support_note(path) and has_substantive_markdown_body(path)
+def is_detail_note(path: Path, *, visible: str | None = None) -> bool:
+    if is_entry_map(path) or is_support_note(path):
+        return False
+    return has_substantive_markdown_body(path) if visible is None else _has_body(visible)
 
 
 def note_files(root: Path) -> list[Path]:
@@ -434,7 +442,29 @@ def has_contradictory_resource_status(row: ManifestRow) -> bool:
     return access != "unknown" and status != "unknown" and access != status
 
 
-def validate_web_notes(root: Path, sources: list[str], *, per_link_notes: bool = False) -> list[WebNoteIssue]:
+def _primary_sources(text: str) -> set[str]:
+    """Only a single declared source can own a reading in metadata mode."""
+    match = FRONTMATTER_RE.match(text)
+    if not match:
+        return set()
+    fields = load_yaml_mapping(match.group(1), "frontmatter")
+    if "source_url" not in fields:
+        return set()
+    value = fields["source_url"]
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError("expected a nonempty source_url string")
+    if any(ord(char) < 32 for char in value):
+        raise ValueError("control character in source_url")
+    return {normalize_url(value)}
+
+
+def validate_web_notes(
+    root: Path,
+    sources: list[str],
+    *,
+    per_link_notes: bool = False,
+    per_link_source_url: bool = False,
+) -> list[WebNoteIssue]:
     try:
         root = ensure_safe_input_directory(root)
     except (OSError, ValueError) as exc:
@@ -469,7 +499,6 @@ def validate_web_notes(root: Path, sources: list[str], *, per_link_notes: bool =
 
     notes = note_files(root)
     entry_maps = [path for path in notes if is_entry_map(path)]
-    details = [path for path in notes if is_detail_note(path)]
     if not entry_maps:
         issues.append(
             WebNoteIssue(
@@ -478,15 +507,6 @@ def validate_web_notes(root: Path, sources: list[str], *, per_link_notes: bool =
                 "finalized collection requires an in-root 00_ learning map or course overview",
             )
         )
-    if not details:
-        issues.append(
-            WebNoteIssue(
-                "missing_detail_note",
-                Path("."),
-                "finalized collection requires at least one in-root detailed note",
-            )
-        )
-
     learning_rows = [row for row in rows if row.section == "Learning Resources"]
     for row in learning_rows:
         if has_contradictory_resource_status(row):
@@ -500,9 +520,44 @@ def validate_web_notes(root: Path, sources: list[str], *, per_link_notes: bool =
                 )
             )
 
+    require_per_link = per_link_source_url or per_link_notes or manifest_requires_per_link_notes(rows)
+    if per_link_source_url:
+        if not learning_rows:
+            issues.append(
+                WebNoteIssue(
+                    "missing_learning_resources",
+                    manifest.relative_to(root),
+                    "--per-link-source-url requires rows in Learning Resources",
+                )
+            )
+        # The lightweight metadata fallback cannot distinguish every YAML scalar or sequence.
+        try:
+            import yaml  # noqa: F401
+        except ImportError:
+            issues.append(WebNoteIssue("missing_dependency", Path("."), "--per-link-source-url requires PyYAML"))
+            return issues
+
+    details: list[Path] = []
+    note_identities: dict[Path, set[str]] = {}
     for path in notes:
-        text = path.read_text(encoding="utf-8", errors="replace")
+        text = path.read_text(encoding="utf-8-sig", errors="replace")
         visible = visible_markdown_text(text)
+        if is_detail_note(path, visible=visible):
+            details.append(path)
+            if require_per_link:
+                try:
+                    note_identities[path] = (
+                        _primary_sources(text) if per_link_source_url else extract_url_identities(visible)
+                    )
+                except (ValueError, TypeError, OverflowError, RecursionError):
+                    note_identities[path] = set()
+                    issues.append(
+                        WebNoteIssue(
+                            "invalid_note_source",
+                            path.relative_to(root),
+                            "cannot read the note's source identity, check URL syntax and frontmatter",
+                        )
+                    )
         for line_number, line in enumerate(visible.splitlines(), start=1):
             if RESIDUE_RE.search(line):
                 issues.append(
@@ -513,7 +568,15 @@ def validate_web_notes(root: Path, sources: list[str], *, per_link_notes: bool =
                     )
                 )
 
-    require_per_link = per_link_notes or manifest_requires_per_link_notes(rows)
+    if not details:
+        issues.append(
+            WebNoteIssue(
+                "missing_detail_note",
+                Path("."),
+                "finalized collection requires at least one in-root detailed note",
+            )
+        )
+
     if require_per_link:
         resources: list[tuple[str, str]] = []
         seen_resources: set[str] = set()
@@ -529,20 +592,11 @@ def validate_web_notes(root: Path, sources: list[str], *, per_link_notes: bool =
             seen_resources.add(identity)
             resources.append((identity, url))
 
-        note_identities = {
-            path: extract_url_identities(
-                visible_markdown_text(
-                    path.read_text(encoding="utf-8", errors="replace")
-                )
-            )
-            for path in details
-        }
-        candidates = {
-            identity: [
-                path for path in details if identity in note_identities[path]
-            ]
-            for identity, _url in resources
-        }
+        candidates: dict[str, list[Path]] = {identity: [] for identity, _url in resources}
+        for path, identities in note_identities.items():
+            for identity in identities:
+                if identity in candidates:
+                    candidates[identity].append(path)
         note_owner: dict[Path, str] = {}
 
         def assign(identity: str, visited: set[Path]) -> bool:
@@ -561,6 +615,7 @@ def validate_web_notes(root: Path, sources: list[str], *, per_link_notes: bool =
             for identity, _url in resources
             if not assign(identity, set())
         }
+        owner = "detail note with matching source_url" if per_link_source_url else "independently owned detail note"
         for identity, url in resources:
             if identity not in unmatched:
                 continue
@@ -568,7 +623,7 @@ def validate_web_notes(root: Path, sources: list[str], *, per_link_notes: bool =
                 WebNoteIssue(
                     "missing_per_link_note",
                     manifest.relative_to(root),
-                    "learning resource has no independently owned detail note or "
+                    f"learning resource has no {owner} or "
                     f"skipped/inaccessible manifest status: {url}",
                 )
             )
@@ -582,9 +637,19 @@ def main() -> int:
     parser.add_argument("root", type=Path, help="Collection directory containing source_manifest.md")
     parser.add_argument("--source", action="append", default=[], help="User-supplied source URL or local path; may be repeated")
     parser.add_argument("--per-link-notes", action="store_true", help="Require every learning resource to have a note or explicit skipped/inaccessible status")
+    parser.add_argument(
+        "--per-link-source-url",
+        action="store_true",
+        help="Match each learning resource to a detail note by its YAML source_url (implies --per-link-notes, requires PyYAML)",
+    )
     args = parser.parse_args()
 
-    issues = validate_web_notes(args.root, args.source, per_link_notes=args.per_link_notes)
+    issues = validate_web_notes(
+        args.root,
+        args.source,
+        per_link_notes=args.per_link_notes,
+        per_link_source_url=args.per_link_source_url,
+    )
     print(f"web_note_issues {len(issues)}")
     for issue in issues:
         print(f"{issue.kind.upper()}: {issue.path}: {issue.message}")

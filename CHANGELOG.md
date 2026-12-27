@@ -4,6 +4,8 @@ All notable changes to this repository are documented here.
 
 ## Unreleased
 
+- Add `--per-link-source-url` to check reading lists against each detail note's primary source. Cross-references in indexes and other lessons can no longer hide a missing note in this mode. Both matching modes read each note once.
+
 - Add optional numeric input review to the read-only Python inventory. Locate scalar type references and object conversions, then test whether unit-bearing values can be mistaken for counts or labels.
 
 - Catch repeated fragments after unmarked TeX equations. Add optional formula review with line numbers and flag ambiguous Chinese dimension divisibility for manual review. Keep hypothetical correctness clauses separate from adjacent claims. Add fixed-input checks for rounding before a decision and for layout conversions.

@@ -814,3 +814,129 @@ def test_per_link_url_extraction_handles_visible_table_delimiters(tmp_path: Path
     result = run_checker(collection, "--source", source, "--per-link-notes")
 
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_per_link_source_url_index_and_cross_citations_are_not_owners(tmp_path: Path) -> None:
+    root = tmp_path / "readings"
+    source = "https://example.org/list"
+    first = "https://example.org/one"
+    second = "https://example.org/two%2Fparts?x=a%26b"
+    resources = [(url, "ok", "ok", "") for url in (first, second)]
+    write(root / "source_manifest.md", manifest(source, resources=resources))
+    write_entry_map(root)
+    write(root / "07_links.md", f"---\nsource_url: {source}\n---\n\n[One]({first}) and [Two]({second})\n")
+    write(root / "01_A.md", f"---\nsource_url: {first}\n---\n\nOne uses a different sample from {second}\n")
+
+    legacy = run_checker(root, "--per-link-notes")
+    assert legacy.returncode == 0, legacy.stdout + legacy.stderr
+    strict = run_checker(root, "--per-link-source-url")
+    assert strict.returncode == 1
+    assert strict.stdout.count("MISSING_PER_LINK_NOTE") == 1
+    assert "source_url" in strict.stdout and second in strict.stdout
+
+    write(
+        root / "02_B.md",
+        "\ufeff---\ntags:\n  - reading\nsource_url: 'https://EXAMPLE.org/two%2fparts?x=a%26b'\n---\n\n"
+        "Two includes the held-out samples.\n",
+    )
+    result = run_checker(root, "--source", source, "--per-link-source-url", "--per-link-notes")
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+@pytest.mark.parametrize(
+    "metadata",
+    [
+        "",
+        "nested:\n  source_url: https://example.org/b",
+        "description: |\n  source_url: https://example.org/b",
+        "source_url: https://example.org/b%2F",
+        "source_url: https://example.org/b#section",
+        "source_url: [https://example.org/b]",
+        "source_url: https://example.org/b\nsource_url: https://example.org/b",
+        "source_url: https://example.org/b\nbroken: [",
+        "source_url: https://[",
+        'source_url: "https://example.org/\\nb"',
+    ],
+)
+def test_per_link_source_url_requires_single_top_level_scalar(tmp_path: Path, metadata: str) -> None:
+    root = tmp_path / "notes"
+    resource = "https://example.org/b"
+    write(root / "source_manifest.md", manifest("https://example.org/list", resource))
+    write_entry_map(root)
+    header = f"---\n{metadata}\n---\n" if metadata else ""
+    write(root / "01_A.md", f"{header}Related reading.\nsource_url: {resource}\n")
+
+    result = run_checker(root, "--per-link-source-url")
+
+    assert result.returncode == 1
+    assert "MISSING_PER_LINK_NOTE" in result.stdout
+    assert "Traceback" not in result.stderr
+
+
+def test_per_link_source_url_keeps_detail_and_access_requirements(tmp_path: Path) -> None:
+    root = tmp_path / "course"
+    url = "https://example.org/lesson"
+    rows = [(url, "ok", "ok", ""), ("https://example.org/closed", "blocked", "skipped", "")]
+    write(root / "source_manifest.md", manifest("https://example.org", resources=rows))
+    write_entry_map(root)
+    shell = f"\ufeff---\nsource_url: {url}\n---\n\n# Lesson\n\n<!-- Hidden answer -->\n"
+    write(root / "01_Lesson.md", shell)
+    write(root / "README.md", shell + "File organization.\n")
+    missing = run_checker(root, "--per-link-source-url")
+    assert missing.returncode == 1
+    assert "MISSING_DETAIL_NOTE" in missing.stdout
+    assert missing.stdout.count("MISSING_PER_LINK_NOTE") == 1
+    assert url in missing.stdout
+
+    write(root / "01_Lesson.md", shell + "The residual has zero mean.\n")
+    result = run_checker(root, "--per-link-source-url")
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_per_link_source_url_reports_absent_learning_rows(tmp_path: Path) -> None:
+    root = tmp_path / "readings"
+    write(root / "source_manifest.md", manifest("https://example.org/index"))
+    write_entry_map(root)
+    write(root / "01_Intro.md", "This example covers one element.\n")
+    result = run_checker(root, "--per-link-source-url")
+    assert result.returncode == 1
+    assert "MISSING_LEARNING_RESOURCES" in result.stdout
+
+
+def test_per_link_source_url_never_falls_back_to_body_matching_without_yaml(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from scripts.check_web_notes import validate_web_notes
+
+    resource = "https://example.org/reading"
+    write(tmp_path / "source_manifest.md", manifest("https://example.org", resource))
+    write_entry_map(tmp_path)
+    write(tmp_path / "01_Paper.md", f"Explanation of {resource}\n")
+    monkeypatch.setitem(sys.modules, "yaml", None)
+
+    assert not validate_web_notes(tmp_path, [], per_link_notes=True)
+    issues = validate_web_notes(tmp_path, [], per_link_source_url=True)
+    assert [issue.kind for issue in issues] == ["missing_dependency"]
+
+
+@pytest.mark.parametrize("strict", [False, True])
+def test_per_link_source_url_reads_each_note_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, strict: bool,
+) -> None:
+    from scripts.check_web_notes import validate_web_notes
+
+    url = "https://example.org/topic"
+    write(tmp_path / "source_manifest.md", manifest("https://example.org", url))
+    write_entry_map(tmp_path)
+    write(tmp_path / "01_Source.md", f"---\nsource_url: {url}\n---\n\nA worked example.\n")
+    original = Path.read_text
+    reads: list[str] = []
+
+    def count(path: Path, *args, **kwargs) -> str:
+        reads.append(path.name)
+        return original(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", count)
+    issues = validate_web_notes(tmp_path, [], per_link_notes=True, per_link_source_url=strict)
+    assert not issues
+    assert sorted(reads) == ["00_Learning_Map.md", "01_Source.md", "source_manifest.md"]

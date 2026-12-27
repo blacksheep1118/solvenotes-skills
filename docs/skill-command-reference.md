@@ -47,6 +47,8 @@ python3 skill/web-course-notes-for-obsidian/scripts/check_web_notes.py \
   --per-link-notes
 ```
 
+For a reading list with a single YAML `source_url` on each detail note, use `--per-link-source-url`. This mode requires PyYAML and a populated `Learning Resources` table. It includes the per-link check and uses the declared primary URL for matching. Collections that cite resources in prose can keep `--per-link-notes`.
+
 After validation, move or copy the completed notes into the chosen vault category.
 For Solvenotes, keep the task manifest under `RUN_TMP` and set
 `SOLVENOTES_MANIFEST_ROOT` when checking source coverage; do not copy the manifest

@@ -55,6 +55,8 @@ Read before collecting sources or publishing a completed collection. Resolve all
 6. Validate before finishing.
    - Check local Markdown and supported wiki links with `$obsidian-vault-organizer`.
    - Run `scripts/check_web_notes.py <collection-dir> --source <user-url>` with every user-supplied URL or local source, and add `--per-link-notes` when the user requested per-link notes. For Solvenotes, run this collection-local check in external staging, then validate the final notes and external manifest with the project maintainer. A staging PASS alone does not verify the final external mapping.
+   - When detail notes declare `source_url`, prefer `--per-link-source-url` with PyYAML and a populated `Learning Resources` table. Keep the list page as the index's source. Check each detail note against the paper or lesson it explains. See `references/note-output.md` for source changes.
+   - Before comparing two reported scores, check sample IDs, exclusions, aggregation weights and any use of a reference at evaluation time. Recompute one row from the published inputs when possible. Keep the published value separate from a reconstruction based on rounded figures.
    - Check that `source_manifest.md` covers every URL the user supplied, including inaccessible or failed sources.
    - For each URL under `Learning Resources` in `source_manifest.md`, verify there is a corresponding per-link note when per-link notes were requested or the source is a reading list. Keep non-learning endpoints and static bundles under `Provenance Helpers`; they document collection provenance and do not require separate study notes.
    - Check that generated notes do not contain long copied passages from books or web pages.

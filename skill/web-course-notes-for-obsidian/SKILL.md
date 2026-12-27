@@ -43,6 +43,8 @@ Use this skill when the starting point is a URL, web source, or local HTML. Keep
 4. Expand scaffolds into detailed source-linked notes only after accessible content has been read or extracted.
 5. Run source-coverage, scaffold-residue, link, and anti-template checks before the final response.
 
+For reading lists with a primary `source_url` in each note, run `scripts/check_web_notes.py` with `--per-link-source-url`. This catches a missing paper even when other notes cite it. Use the matching rules in `references/note-output.md`.
+
 ## Evidence And Assumption Gate
 
 Treat page titles, canonical URLs, abstracts, transcripts, tables of contents, PDFs, slides, and user-provided excerpts as evidence. Mark inaccessible, authenticated, paywalled, ambiguous, or client-rendered helper URLs separately. Do not infer detailed claims from a URL title alone; report remaining source gaps when full reading or login access is required. For a paper, verify its full title, author list, year, DOI when assigned, and venue or publication status from the paper itself or an official bibliographic record; search snippets and citations in another work’s bibliography can help locate it, but do not establish access to the cited paper or support its claims.
