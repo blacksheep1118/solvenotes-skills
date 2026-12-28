@@ -4,6 +4,8 @@ All notable changes to this repository are documented here.
 
 ## Unreleased
 
+- Add an optional `--check-source-files` check for web lessons that share sources. Compare each page’s declared URLs with its Markdown citations and confirmed manifest rows. Include a worked career exercise and replay guidance for game examples.
+
 - Preserve indented lines inside display math in both formula checks. Extend optional math review to flag a delimiter command joined to the next variable, with its line number.
 
 - Check wiki links to headings and block IDs in both vault checks. Resolve the note first so a heading in a different note cannot hide a broken link or an ambiguous name.

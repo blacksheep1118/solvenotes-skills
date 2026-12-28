@@ -1,6 +1,6 @@
 ---
 name: web-course-notes-for-obsidian
-description: Use when a URL, local HTML, webpage course, online book, or reading list needs source-linked Markdown or Obsidian notes, a source manifest, or per-link notes for GitHub, Notion import, or Logseq; Chinese triggers include 网页课程, 在线书籍, PDF链接整理. Keep URL-based collection here, including a direct PDF/PPT/transcript URL; hand off permitted local courseware or research-paper PDFs that need extraction to $ppt-to-md-for-obsidian. Use $obsidian-vault-organizer for vault-only cleanup.
+description: Use when a URL, local HTML, webpage course, online book, or reading list needs source-linked Markdown or Obsidian notes, a source manifest, or per-link notes for GitHub, Notion import, or Logseq; Chinese triggers include 网页课程, 在线书籍, PDF链接整理, 招聘原文对照, 开发与游戏求职笔记. Keep URL-based collection here, including a direct PDF/PPT/transcript URL; hand off permitted local courseware or research-paper PDFs that need extraction to $ppt-to-md-for-obsidian. Use $obsidian-vault-organizer for vault-only cleanup.
 ---
 
 # Web Course Notes
@@ -44,6 +44,8 @@ Use this skill when the starting point is a URL, web source, or local HTML. Keep
 5. Run source-coverage, scaffold-residue, link, and anti-template checks before the final response.
 
 For reading lists with a primary `source_url` in each note, run `scripts/check_web_notes.py` with `--per-link-source-url`. This catches a missing paper even when other notes cite it. Use the matching rules in `references/note-output.md`.
+
+For a career lesson that combines job postings and technical documentation, read [career lessons and playable examples](references/note-output.md#career-lessons-and-playable-examples). Verify the role and intake in the rendered posting, place a small worked example beside the rule and replay a failure after the fix. For web-only notes with YAML `source_files`, use `--check-source-files` to match each page's list to its own Markdown citations and the confirmed learning resources in staging.
 
 ## Evidence And Assumption Gate
 

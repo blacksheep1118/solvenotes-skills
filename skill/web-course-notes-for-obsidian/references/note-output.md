@@ -9,6 +9,8 @@
 - [PPT Or Slide Website](#ppt-or-slide-website)
 - [Book Or Chapter Website](#book-or-chapter-website)
 - [Mixed Learning Resource List](#mixed-learning-resource-list)
+- [Career lessons and playable examples](#career-lessons-and-playable-examples)
+- [Web citations in mixed lessons](#web-citations-in-mixed-lessons)
 
 ## Vault Placement
 
@@ -128,3 +130,36 @@ After matching, open each note and check that it explains the source. A successf
 Keep the `Pages` and `Learning Resources` tables well formed, even when the resource table is empty: retain headers and separators, consistent cell counts, and nonempty source identities. Escape backslashes before pipes in cell text. The checker rejects malformed rows instead of omitting them from coverage. A free-text `Error` alone does not waive a resource note; record an explicit unavailable state in `Access` or `Status`, such as `blocked`, `skipped`, `login_required`, or `http_403`, without an accessible state in the other field. Conflicting access states fail validation.
 
 Keep URLs used only to discover or verify a client-rendered page under `Provenance Helpers`, not `Learning Resources`. API endpoints, static bundles, and ordinary navigation pages do not require per-link study notes unless they independently contain learning material.
+
+## Career lessons and playable examples
+
+When a lesson compares advertised roles, keep the reader's first decision small. Can they apply, what would they work on, and which task could they demonstrate?
+
+1. Open the employer's vacancy, including its rendered description and application instructions. Record the exact role, location, intake, posting ID when present and date read. Keep graduation window, minimum attendance, preferred experience and mandatory attachments distinct. Missing hours are an open question. A sample from another team or country cannot fill them in.
+2. Follow a redirect and compare the actual role and intake. A successful HTTP response can display a closed vacancy or a search screen. An unsuccessful HEAD request can coexist with readable public content. Check the public page normally when permitted. Mark closed samples as historical and keep inaccessible pages out of current eligibility claims. Never publish personal tokens or application links tied to a session.
+3. Put each claim next to its own source. Use the employer for duties, the relevant technical reference for behavior, and actual outputs for what the example did. Label a made-up task as practice. An exercise, a company interview guide and a candidate's personal experience have different authors and cannot stand in for one another.
+4. Define the first unfamiliar term at the point of use. Give one starting state, an action and an observable result before introducing automation. Include file names, working directory, versions, run command, expected output and the first place to look if it differs. Keep the example beside the rule. A short follow-up should change one condition and show why the answer changes.
+5. Keep an unmodified baseline. Run the smallest safe example from the published blocks in a fresh temporary directory. Deliberately break one condition in a scratch copy, check that the test detects it, restore and rerun. If execution is unavailable, distinguish manual reasoning from measured results. Respect resource limits even when running a suite.
+6. Validate the exercise on its own, without assuming that another page already created a file or changed a setting. If a project spans lessons, link the exact prerequisite and name the version to start from. Recheck the map and both reviews with those same inputs.
+
+**Worked handoff.** A fictional studio asks for four days on site and lists engine experience as preferred. A candidate available three days has a scheduling conflict. A polished prototype can illustrate experience, while the availability question still needs an answer from the studio.
+
+For a playable exercise, try a gate with two keys. Opening spends both keys. Trying again must leave the balance at zero. Undo returns to two keys and a closed gate. Give the reader a drawing or trace before code, then ask them to start with just one key. The gate must stay closed and the key must remain.
+
+- A gameplay programmer can show the input, before/after state and actual display. Check held input, repeat, restart, undo and the first action following a terminal state if supported. A rules-only test covers the state transition. Check controls and feedback separately.
+- A designer can specify when payment and opening occur, sketch an alternative and predict a boundary result. A tester can replay both versions, report the first divergence and repeat the same steps after the fix.
+- An artist or sound designer can pair the action with the resulting image or sound. A calculation of texture bytes and a count of trigger messages each cover only one part of the work. Name what was viewed or heard.
+- An analyst should identify the unit, observation window and denominator. Two attempts by one player are two actions and one person. A count of possible solutions says nothing about how many people solved the puzzle unaided.
+
+Ask what the learner can show, what they personally changed, which material came from the lesson and which result would change their recommendation. Attribute team work and assets, test access to the intended version, and keep mock outcomes out of a personal employment history.
+
+## Web citations in mixed lessons
+
+Use `--check-source-files` in external staging for a web-only collection where a lesson may cite several sources and a source may support several lessons. It requires PyYAML and can be combined with either per-link mode when independent ownership is also required.
+
+- Declare a top-level YAML `source_files` list of distinct HTTP(S) URLs per learning page. Preserve query parameters, fragments and encoded separators. An entry map, `navigation`, `review_compact` or `review_detailed` page without external citations may use `[]`. Support files such as a README are outside this check.
+- Put a labeled Markdown link to each declared URL beside the supported text. The checker compares inline links and used reference links in both directions on the same page. Use `[guide](https://example.org/guide)`. Bare text, autolinks, code, comments, image links and unused reference definitions do not count as this form of evidence.
+- In `Learning Resources` use a positive value in both `Access` and `Status` after inspecting the source. The accepted values are `ok`, `accessible` and `available`. A listed link or recorded download still needs inspection. Keep unavailable items with explicit unavailable states, resolve conflicting rows and retain requested inputs in `Pages`. Put discovery-only entries in `Provenance Helpers`.
+- At least one confirmed resource is required. Each confirmed URL must be declared and linked by a substantive detail note. A map or compact review cannot take its place. A detailed review may introduce a new source. An unrelated chapter cannot supply a citation missing from another chapter.
+
+This is an offline consistency check. It cannot verify a posting's current availability, prove that the text supports the sentence or assess whether a new learner understands the example. Reopen the relevant section and try the exercise before reporting those results.

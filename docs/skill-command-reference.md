@@ -49,6 +49,8 @@ python3 skill/web-course-notes-for-obsidian/scripts/check_web_notes.py \
 
 For a reading list with a single YAML `source_url` on each detail note, use `--per-link-source-url`. This mode requires PyYAML and a populated `Learning Resources` table. It includes the per-link check and uses the declared primary URL for matching. Collections that cite resources in prose can keep `--per-link-notes`.
 
+For web-only lessons combining several sources, such as vacancy descriptions and technical guides, add `--check-source-files`. This optional mode requires PyYAML. It compares each page's YAML `source_files` list with that page's Markdown links and with confirmed entries in `Learning Resources`. Multiple lessons can cite the same URL. Use labeled links, keep URLs in both places and inspect the actual passage supporting each claim. See [web citations in mixed lessons](../skill/web-course-notes-for-obsidian/references/note-output.md#web-citations-in-mixed-lessons).
+
 After validation, move or copy the completed notes into the chosen vault category.
 For Solvenotes, keep the task manifest under `RUN_TMP` and set
 `SOLVENOTES_MANIFEST_ROOT` when checking source coverage; do not copy the manifest

@@ -9,14 +9,17 @@ from pathlib import Path
 import re
 import stat
 import sys
+from urllib.parse import urlsplit
 
 try:
-    from .check_obsidian_links import COMMENT_SPAN_RE, text_without_code
+    from .check_obsidian_links import COMMENT_SPAN_RE, _reference_link_targets, text_without_code
+    from .markdown_links import MARKDOWN_LINK_RE, unescape_markdown_destination
     from .safe_io import ensure_safe_input_directory
     from .skill_metadata import FRONTMATTER_RE, load_yaml_mapping
     from .url_identity import extract_url_identities, normalize_url
 except ImportError:
-    from check_obsidian_links import COMMENT_SPAN_RE, text_without_code
+    from check_obsidian_links import COMMENT_SPAN_RE, _reference_link_targets, text_without_code
+    from markdown_links import MARKDOWN_LINK_RE, unescape_markdown_destination
     from safe_io import ensure_safe_input_directory
     from skill_metadata import FRONTMATTER_RE, load_yaml_mapping
     from url_identity import extract_url_identities, normalize_url
@@ -457,12 +460,111 @@ def _primary_sources(text: str) -> set[str]:
     return {normalize_url(value)}
 
 
+def _web_identity(url: str) -> str:
+    if not isinstance(url, str) or re.search(r"[\s\\\x00-\x1f\x7f]|%(?![0-9A-Fa-f]{2})", url):
+        raise ValueError("expected an HTTP(S) URL")
+    parts = urlsplit(url)
+    if parts.scheme not in {"http", "https"} or not parts.hostname or parts.username is not None:
+        raise ValueError("expected an HTTP(S) URL without credentials")
+    # urllib validates the port only when accessed.
+    _ = parts.port
+    return normalize_url(url)
+
+
+def _checked_web_resources(rows: list[ManifestRow], issues: list[WebNoteIssue]) -> set[str]:
+    """Require affirmative access records, independent of the order of duplicate rows."""
+    manifest = Path("source_manifest.md")
+    verified: set[str] = set()
+    other: set[str] = set()
+    for index, row in enumerate(rows, start=1):
+        try:
+            url = _web_identity(row.values["URL"])
+        except ValueError:
+            issues.append(WebNoteIssue("invalid_web_resource", manifest, f"check Learning Resources row {index}"))
+            continue
+        states = {normalize_cell(row.values[column]) for column in ("Access", "Status")}
+        if states <= {"ok", "accessible", "available"}:
+            verified.add(url)
+        else:
+            other.add(url)
+            if not inaccessible_resource(row):
+                issues.append(WebNoteIssue("unverified_web_resource", manifest, f"check Access and Status for {url}"))
+    for url in sorted(verified & other):
+        issues.append(WebNoteIssue("conflicting_resource_rows", manifest, f"reconcile access records for {url}"))
+    eligible = verified - other
+    if not eligible:
+        issues.append(WebNoteIssue("missing_learning_resources", manifest, "no confirmed web resources for --check-source-files"))
+    return eligible
+
+
+def _web_citations(body: str) -> set[str]:
+    """Collect actual Markdown link destinations, excluding images and unused definitions."""
+    visible = visible_markdown_text(body)
+    targets = _reference_link_targets(visible)
+    for match in MARKDOWN_LINK_RE.finditer(visible):
+        # Inline code in a label is visible to the reader. Recover the original
+        # span before distinguishing a code label from a comment or empty text.
+        original = body[match.start():match.end()]
+        if re.match(r"^\[\s*\]\(", COMMENT_SPAN_RE.sub("", original)):
+            continue
+        targets.append(match.group(1))
+    urls = set()
+    for target in targets:
+        if target.startswith("<") and target.endswith(">"):
+            target = target[1:-1]
+        target = unescape_markdown_destination(target)
+        if re.match(r"https?:", target, re.I):
+            urls.add(_web_identity(target))
+    return urls
+
+
+def _check_source_files(
+    text: str, path: Path, eligible: set[str], issues: list[WebNoteIssue],
+) -> set[str]:
+    """Match sources per page. A second page cannot supply the first one's citation."""
+    if is_support_note(path):
+        return set()
+    header = FRONTMATTER_RE.match(text)
+    try:
+        if not header:
+            raise ValueError("missing frontmatter")
+        fields = load_yaml_mapping(header.group(1), "frontmatter")
+        raw = fields.get("source_files")
+        if not isinstance(raw, list):
+            raise ValueError("expected a list")
+        declared = {_web_identity(value) for value in raw}
+        if len(declared) != len(raw):
+            raise ValueError("duplicate source")
+        overview = is_entry_map(path) or fields.get("note_type") in ("navigation", "review_compact")
+        if not overview and not declared and fields.get("note_type") != "review_detailed":
+            raise ValueError("empty lesson source list")
+    except (ValueError, TypeError, OverflowError, RecursionError):
+        issues.append(WebNoteIssue(
+            "invalid_source_files", path,
+            "check YAML source_files, use distinct HTTP(S) URLs and include a source for each lesson",
+        ))
+        return set()
+    try:
+        linked = _web_citations(text[header.end():])
+    except (ValueError, OverflowError):
+        issues.append(WebNoteIssue("invalid_body_citation", path, "check HTTP(S) link destinations"))
+        return set()
+    for url in sorted(declared - linked):
+        issues.append(WebNoteIssue("missing_body_citation", path, f"link the declared source in this note: {url}"))
+    for url in sorted(linked - declared):
+        issues.append(WebNoteIssue("undeclared_body_citation", path, f"missing from source_files: {url}"))
+    for url in sorted(declared - eligible):
+        issues.append(WebNoteIssue("unverified_note_source", path, f"no confirmed learning resource for {url}"))
+    return set() if overview else declared & linked & eligible
+
+
 def validate_web_notes(
     root: Path,
     sources: list[str],
     *,
     per_link_notes: bool = False,
     per_link_source_url: bool = False,
+    check_source_files: bool = False,
 ) -> list[WebNoteIssue]:
     try:
         root = ensure_safe_input_directory(root)
@@ -529,19 +631,28 @@ def validate_web_notes(
                     "--per-link-source-url requires rows in Learning Resources",
                 )
             )
+    if per_link_source_url or check_source_files:
         # The lightweight metadata fallback cannot distinguish every YAML scalar or sequence.
         try:
             import yaml  # noqa: F401
         except ImportError:
-            issues.append(WebNoteIssue("missing_dependency", Path("."), "--per-link-source-url requires PyYAML"))
+            flag = "--per-link-source-url" if per_link_source_url else "--check-source-files"
+            issues.append(WebNoteIssue("missing_dependency", Path("."), f"{flag} requires PyYAML"))
             return issues
 
+    eligible = _checked_web_resources(learning_rows, issues) if check_source_files else set()
+    cited: set[str] = set()
     details: list[Path] = []
     note_identities: dict[Path, set[str]] = {}
     for path in notes:
         text = path.read_text(encoding="utf-8-sig", errors="replace")
         visible = visible_markdown_text(text)
-        if is_detail_note(path, visible=visible):
+        detail = is_detail_note(path, visible=visible)
+        if check_source_files:
+            matched = _check_source_files(text, path.relative_to(root), eligible, issues)
+            if detail:
+                cited.update(matched)
+        if detail:
             details.append(path)
             if require_per_link:
                 try:
@@ -566,6 +677,12 @@ def validate_web_notes(
                         f"line {line_number} contains scaffold or unfinished placeholder text",
                     )
                 )
+
+    for url in sorted(eligible - cited):
+        issues.append(WebNoteIssue(
+            "uncited_learning_resource", manifest.relative_to(root),
+            f"no detail note both declares and links this resource: {url}",
+        ))
 
     if not details:
         issues.append(
@@ -641,6 +758,11 @@ def main() -> int:
         action="store_true",
         help="Match each learning resource to a detail note by its YAML source_url (implies --per-link-notes, requires PyYAML)",
     )
+    parser.add_argument(
+        "--check-source-files",
+        action="store_true",
+        help="Match web-only YAML source_files to Markdown citations and confirmed learning resources (requires PyYAML)",
+    )
     args = parser.parse_args()
 
     issues = validate_web_notes(
@@ -648,6 +770,7 @@ def main() -> int:
         args.source,
         per_link_notes=args.per_link_notes,
         per_link_source_url=args.per_link_source_url,
+        check_source_files=args.check_source_files,
     )
     print(f"web_note_issues {len(issues)}")
     for issue in issues:

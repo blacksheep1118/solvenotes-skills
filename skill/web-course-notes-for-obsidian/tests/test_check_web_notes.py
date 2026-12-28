@@ -940,3 +940,167 @@ def test_per_link_source_url_reads_each_note_once(
     issues = validate_web_notes(tmp_path, [], per_link_notes=True, per_link_source_url=strict)
     assert not issues
     assert sorted(reads) == ["00_Learning_Map.md", "01_Source.md", "source_manifest.md"]
+
+
+def write_mixed_course(root: Path, *urls: str) -> None:
+    write(
+        root / "source_manifest.md",
+        manifest("https://example.org/catalog", resources=[(url, "accessible", "ok", "") for url in urls]),
+    )
+    write(root / "00_Learning_Map.md", "---\nsource_files: []\n---\n\n# Map\n\n[[01_Practice]]\n")
+
+
+def test_source_files_supports_shared_and_multiple_sources(tmp_path: Path) -> None:
+    job = "https://example.org/roles?id=A%26B#hours"
+    guide = "https://example.org/guide(v2)"
+    write_mixed_course(tmp_path, job, guide)
+    note = tmp_path / "01_Practice.md"
+    write(
+        note,
+        f'\ufeff---\nsource_files:\n  - "{job}"\n  - "{guide}"\n---\n\n'
+        '核对[到岗时间](<https://EXAMPLE.org/roles?id=A%26B#hours> "quote")。随后看[说明][doc]。\n\n'
+        f'[doc]: {guide}\n[unused]: https://example.org/unused\n',
+    )
+    write(
+        tmp_path / "02_Walkthrough.md",
+        f"---\nsource_files: ['{guide}']\n---\n\nSee [`guide()`](https://example.org/guide\\(v2\\)).",
+    )
+    write(tmp_path / "Review.md", "---\nnote_type: review_compact\nsource_files: []\n---\n\nSelf-test.")
+    result = run_checker(tmp_path, "--check-source-files", "--source", "https://example.org/catalog")
+    assert result.returncode == 0, result.stdout + result.stderr
+    # Per-reading ownership is an independent constraint, even in a mixed collection.
+    (tmp_path / "02_Walkthrough.md").unlink()
+    assert run_checker(tmp_path, "--check-source-files").returncode == 0
+    combined = run_checker(tmp_path, "--check-source-files", "--per-link-notes")
+    assert "MISSING_PER_LINK_NOTE" in combined.stdout
+
+
+@pytest.mark.parametrize(
+    "hidden",
+    [
+        "<!-- [old]({url}) -->", "%% [old]({url}) %%", "`[old]({url})`",
+        "~~~md\n[old]({url})\n~~~", "> ```md\n> [old]({url})\n> ```",
+        "[unused]: {url}", "![cover]({url})", "[{url}](local.md)",
+        "[]({url})", "[ ]({url})", "[<!-- no label -->]({url})",
+    ],
+)
+def test_source_files_checks_the_same_note_body(tmp_path: Path, hidden: str) -> None:
+    from scripts.check_web_notes import validate_web_notes
+
+    url = "https://example.org/document"
+    write_mixed_course(tmp_path, url)
+    header = f"---\nsource_files: ['{url}']\n---\n\n"
+    write(tmp_path / "01_Practice.md", header + "Take a turn.\n\n" + hidden.format(url=url))
+    write(tmp_path / "02_Source.md", header + f"See [the source]({url}).")
+    assert not validate_web_notes(tmp_path, [])
+    issues = validate_web_notes(tmp_path, [], check_source_files=True)
+    assert [(i.kind, i.path.name) for i in issues] == [("missing_body_citation", "01_Practice.md")]
+
+
+def test_source_files_matches_in_both_directions_and_preserves_url_boundaries(tmp_path: Path) -> None:
+    expected = "https://example.org/roles/a%2Fb?year=2#terms"
+    other = "https://example.org/roles/a/b?year=2#hours"
+    write_mixed_course(tmp_path, expected)
+    write(tmp_path / "01_Practice.md", f"---\nsource_files: ['{expected}']\n---\n\nSee [role]({other}).")
+    result = run_checker(tmp_path, "--check-source-files")
+    assert result.returncode == 1
+    assert "MISSING_BODY_CITATION" in result.stdout and expected in result.stdout
+    assert "UNDECLARED_BODY_CITATION" in result.stdout and other in result.stdout
+    assert "UNCITED_LEARNING_RESOURCE" in result.stdout
+
+
+@pytest.mark.parametrize(
+    "header",
+    [
+        "", "title: Demo", "source_files: []", "source_files: https://example.org/x",
+        "source_files: [7]", "source_files: [null]", "source_files: ['']",
+        "source_files: [local.md]", "source_files: ['https:///missing-host']",
+        "source_files: ['https://example.org:bad']",
+        "source_files: ['https://example.org/a b']", "source_files: ['https://example.org/a%xx']",
+        "source_files: ['https://EXAMPLE.org/x', 'https://example.org/%78']",
+        "source_files: ['https://example.org/x']\nsource_files: []",
+    ],
+)
+def test_source_files_rejects_invalid_declarations(tmp_path: Path, header: str) -> None:
+    from scripts.check_web_notes import validate_web_notes
+
+    url = "https://example.org/x"
+    write_mixed_course(tmp_path, url)
+    prefix = f"---\n{header}\n---\n\n" if header else ""
+    write(tmp_path / "01_Practice.md", prefix + f"See [a role]({url}).")
+    issues = validate_web_notes(tmp_path, [], check_source_files=True)
+    assert any(i.kind == "invalid_source_files" and i.path.name == "01_Practice.md" for i in issues)
+
+
+@pytest.mark.parametrize(
+    ("access", "status"),
+    [("listed", "listed"), ("recorded", "ok"), ("login_required", "http_403"), ("ok", "blocked"), ("ok", "")],
+)
+def test_source_files_requires_positive_learning_rows(tmp_path: Path, access: str, status: str) -> None:
+    from scripts.check_web_notes import validate_web_notes
+
+    job = "https://example.org/role"
+    extra = "https://example.org/extra"
+    write_mixed_course(tmp_path, job)
+    write(tmp_path / "01_Practice.md", f"---\nsource_files: ['{job}']\n---\n\nUse [a role]({job}).")
+    # A copy of the resource in Pages cannot establish access.
+    rows = [(job, access, status, ""), (extra, "blocked", "skipped", "")]
+    write(tmp_path / "source_manifest.md", manifest(job, resources=rows))
+    assert any(i.kind == "unverified_note_source" for i in validate_web_notes(tmp_path, [], check_source_files=True))
+
+
+def test_source_files_conflicting_rows_and_inaccessible_inventory(tmp_path: Path) -> None:
+    job = "https://example.org/role"
+    write_mixed_course(tmp_path, job)
+    write(tmp_path / "01_Practice.md", f"---\nsource_files: ['{job}']\n---\n\nCompare [a role]({job}).")
+    rows = [(job, "ok", "ok", ""), ("https://example.org/old", "skipped", "blocked", "closed")]
+    write(tmp_path / "source_manifest.md", manifest(job, resources=rows))
+    assert run_checker(tmp_path, "--check-source-files").returncode == 0
+    rows += [("https://EXAMPLE.org/role", "blocked", "http_403", "")]
+    for order in (rows, rows[::-1]):
+        write(tmp_path / "source_manifest.md", manifest(job, resources=order))
+        result = run_checker(tmp_path, "--check-source-files")
+        assert result.returncode == 1
+        assert "CONFLICTING_RESOURCE_ROWS" in result.stdout
+
+
+def test_source_files_requires_a_real_lesson_and_yaml(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from scripts.check_web_notes import validate_web_notes
+
+    url = "https://example.org/role"
+    write_mixed_course(tmp_path, url)
+    link = f"---\nsource_files: ['{url}']\n---\n\nSee [role]({url})."
+    write(tmp_path / "00_Learning_Map.md", link)
+    write(tmp_path / "README.md", link)
+    write(tmp_path / "01_Practice.md", "---\nsource_files: []\nnote_type: review_compact\n---\n\nRecall.")
+    assert any(i.kind == "uncited_learning_resource" for i in validate_web_notes(tmp_path, [], check_source_files=True))
+    write(tmp_path / "source_manifest.md", manifest(url))
+    assert any(i.kind == "missing_learning_resources" for i in validate_web_notes(tmp_path, [], check_source_files=True))
+    write_mixed_course(tmp_path, url)
+    monkeypatch.setitem(sys.modules, "yaml", None)
+    issues = validate_web_notes(tmp_path, [], check_source_files=True)
+    assert [i.kind for i in issues] == ["missing_dependency"]
+
+
+def test_source_files_invalid_destinations_are_reported_without_echoing_secrets(tmp_path: Path) -> None:
+    from scripts.check_web_notes import validate_web_notes
+
+    url = "https://example.org/x"
+    write_mixed_course(tmp_path, url)
+    header = f"---\nsource_files: ['{url}']\n---\n\n"
+    write(tmp_path / "01_Practice.md", header + "Check [this](https://user:synthetic@example.org/x).")
+    issues = validate_web_notes(tmp_path, [], check_source_files=True)
+    assert any(i.kind == "invalid_body_citation" for i in issues)
+    assert all("synthetic" not in i.message for i in issues)
+
+
+def test_source_files_rejects_inventory_without_confirmed_access(tmp_path: Path) -> None:
+    from scripts.check_web_notes import validate_web_notes
+
+    url = "https://example.org/x"
+    write_mixed_course(tmp_path, url)
+    write(tmp_path / "01_Practice.md", f"---\nsource_files: ['{url}']\n---\n\nSee [source]({url}).")
+    resources = [(url, "ok", "ok", ""), ("https://example.org/y", "listed", "listed", "")]
+    write(tmp_path / "source_manifest.md", manifest(url, resources=resources))
+    issues = validate_web_notes(tmp_path, [], check_source_files=True)
+    assert [i.kind for i in issues] == ["unverified_web_resource"]

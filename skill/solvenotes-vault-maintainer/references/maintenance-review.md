@@ -5,6 +5,7 @@ Read before a semantic correction, content migration, or claim-level audit. Refe
 ## Contents
 
 - [Ordered study review](#ordered-study-review)
+- [Career and game lessons](#career-and-game-lessons)
 - [Spreadsheet examples](#spreadsheet-examples)
 - [Evidence And Assumption Gate](#evidence-and-assumption-gate)
 
@@ -24,6 +25,20 @@ Read before a semantic correction, content migration, or claim-level audit. Refe
 - For a list of candidates, run `check_markdown_tables.py --review-math` with the usual vault root. This optional pass flags paired escaped pipes within one inline math expression in a recognized table. It skips inline code. Inspect each flagged line against its source and preview. The pass does not change files or treat the candidates as structural errors.
 - Test independent study with the source and neighboring tabs closed. Can the reader explain the first unfamiliar term, reconstruct the decisive step, check the answer and tell when it changes? Repair the first gap in place. For technical procedures, trace a success and a plausible failure from input through the configured service to the observed output. Distinguish a proposal from execution, execution from task success, and saved state from external effects.
 - Compare baseline and final validation against the same version. Keep whole-vault structural findings, semantic review, original-source coverage and actual execution separate. On a partial handoff, give the completed range, gaps, denominator and next unread page in chat. Do not leave a progress page in the vault or infer semantic coverage from a scan.
+
+## Career and game lessons
+
+For a web-based career lesson, use the web course skill's guidance on career lessons and playable examples. Keep the recruiting page, the technical documentation and the learner's own experiment separate. Describe the role and the intake with their date. Preserve the difference between a requirement, a preference and a detail the employer did not specify. Keep course exercises out of employer quotations and personal project claims.
+
+Trace one input through the material in reading order.
+
+1. Start with what a beginner can see, do or count. Read the smallest worked example immediately after the rule. Change just one input and predict the new result before opening the answer.
+2. Assemble the published files in an empty task directory. Record the version and environment. Run the original, expose one specific failure in a scratch copy, restore and replay. Compare displayed text, returned state and durable effects separately. If a dependency is missing, mark the unrun layer and continue with the checks that are possible.
+3. In a game lesson, name the starting rules and the exact action sequence. Distinguish key presses from accepted moves. Check a tie between two end conditions, a blocked action, undo and reset where applicable. Check the picture or sound separately from the event that requested it. Count paths with a stated limit and distinguish them from human play outcomes.
+4. For data exercises, identify which person or attempt enters the denominator. Change a boundary timestamp, repeat one event and include one person without a later event. Recompute from the row identifiers. Revisit the summary, interview answer and route with the same definition.
+5. Close the source tabs and follow one route from the map to an exercise and back. A reader should find the prerequisite, the expected result and a useful first diagnostic without consulting an audit record. Keep access failures and execution limits beside the affected claim.
+
+For staged web-only collections with `source_files`, run `check_web_notes.py --check-source-files` from the web course skill before the final external manifest check. The former checks visible citations page by page. The latter checks the mapping in the target vault. These checks use different manifest formats. Keep both temporary and never infer sentence-level support from either result.
 
 ## Spreadsheet examples
 
