@@ -368,6 +368,14 @@ def test_check_course_notes_rejects_external_directory_symlink(tmp_path: Path) -
 @pytest.mark.parametrize(
     ("body", "warning"),
     [
+        ("运行 `scene load --profile <id> <zone>` 试播。把两个占位符分别换成 profile 名和场景名。", False),
+        ("`scene load <id> <zone>`，把两个占位符分别换成用户名和场景名，插图先占位。", True),
+        ("| `scene load <id> <zone>` | 把两个占位符分别换成用户名和场景名。 |", True),
+        ("剔除占位值后还剩 2,345 个不同的玩家编号。", False),
+        ("排除占位值后有 7 条记录。", False),
+        ("| 排除占位值后有 7 条记录 | 结论是占位符 |", True),
+        ("排除占位值后有若干条记录。", True),
+        ("排除占位值后有 7 条记录。`load <a> <b>`。把两个占位符分别换成用户名和场景名。", False),
         ("利用 `str.format` 的命名占位符传值。", False),
         ("注释中提到占位符。", False),
         ("把姓名替换成一个脱敏占位符。", False),

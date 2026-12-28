@@ -302,6 +302,27 @@ def test_solvenotes_profile_controls_project_specific_strict_residue(tmp_path: P
         ("`read(x)` 的参数占位符对应输入，后面是套话。", True),
         ("`lookup('？')` 的参数占位符对应输入。", False),
         ("`lookup(x)` 的参数占位符对应输入！此处还有占位符。", True),
+        ("运行 `scene load --profile <id> <zone>` 试播。把两个占位符分别换成 profile 名和场景名。", False),
+        ("`map --src=<file> <zone>` 中，将两处占位符依次替换为文件名与关卡编号。", False),
+        ("`scene load <id> <zone>`，把两个占位符分别换成用户名和场景名，插图先占位。", True),
+        ("图先占位。`scene load <id> <zone>`。把两个占位符分别换成用户名和场景名。", True),
+        ("把两个占位符分别换成用户名和场景名。", True),
+        ("`scene load <zone>`。把两个占位符分别换成用户名和场景名。", True),
+        ("`scene load <a> <b> <c>`。把两个占位符分别换成用户名和场景名。", True),
+        ("| `scene load <id> <zone>` | 把两个占位符分别换成用户名和场景名。 |", True),
+        ("`scene load <id> <zone>`。说明结束。把两个占位符分别换成用户名和场景名。", True),
+        ("`scene load <id> <zone>`。把两个占位符分别换成标题和正文。", True),
+        ("剔除占位值后还剩 2,345 个不同的玩家编号。", False),
+        ("排除占位值后有 7 条记录。", False),
+        ("过滤掉占位值后，共有 0 个标签。", False),
+        ("排除占位值后有 7 条记录，插图先占位。", True),
+        ("| 排除占位值后有 7 条记录 | 结论是占位符 |", True),
+        ("排除占位值后有 1,2 条记录。", True),
+        ("排除占位值后有若干条记录。", True),
+        ("排除占位值后有 7 条。", True),
+        ("占位值后有 7 条记录。", True),
+        ("排除占位值后有 `7` 条记录。", True),
+        ("排除占位值后有 7 条记录。`load <a> <b>`。把两个占位符分别换成用户名和场景名。", False),
         ("此处占位", True),
         ("占位符", True),
         ("`str.format` 使用占位符。另一道题先占位。", True),
@@ -322,6 +343,7 @@ def test_format_fields_are_distinct_from_unfinished_notes(tmp_path: Path, senten
         "`f(arg)` 使用参数占位符。",
         "将姓名替换为一个脱敏占位符。",
         "核对脱敏占位符的边界。",
+        "`scene load <id> <zone>`。把两个占位符分别换成用户名和场景名。",
     ],
 )
 def test_custom_pattern_can_still_flag_format_fields(tmp_path: Path, sentence: str):
@@ -478,10 +500,11 @@ def test_numbered_positions_preserve_other_warnings(tmp_path: Path, sentence: st
     assert ("strict_study_residue" in issue_kinds(issues)) is flagged
 
 
-@pytest.mark.parametrize("term", ["占位样本", "图像占位词元", "占位输入", "占位置", "占位置 2、4"])
+@pytest.mark.parametrize("term", ["占位样本", "图像占位词元", "占位输入", "占位置", "占位置 2、4", "占位值"])
 def test_custom_pattern_can_still_flag_technical_terms(tmp_path: Path, term: str):
     vault = tmp_path / "vault"
     sentence = {
+        "占位值": "排除占位值后有 7 条记录。",
         "占位置": "分隔符也占位置。",
         "占位置 2、4": "前景占位置 2、4。",
         "占位输入": "屏蔽占位输入。",

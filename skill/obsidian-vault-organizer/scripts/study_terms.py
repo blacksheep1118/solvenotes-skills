@@ -48,6 +48,38 @@ INDEXED_POSITIONS_RE = re.compile(
 )
 
 
+# Require both named arguments in the nearest inline command, in this
+# sentence or the one immediately before it, within the same table cell.
+CLI_CONTEXT_RE = re.compile(
+    r"(?<!`)`(?P<command>[A-Za-z0-9_./-]+[ \t]+[^`|\n]+)`"
+    r"[^`|。！？!?；;\n]*(?:。[^`|。！？!?；;\n]*)?\Z"
+)
+CLI_ARGUMENT_RE = re.compile(r"(?:^|[ \t=])<[A-Za-z_][\w.-]*>(?=[ \t]|$)")
+CLI_FIELD = r"(?:[A-Za-z][\w-]*[ \t]*|[\u4e00-\u9fff]{1,8})(?:名|路径|编号|地址|端口|版本号|标识)"
+CLI_PAIR_RE = re.compile(
+    r"(?:把|将)(?:这)?(?:两个|两处)占位符(?:分别|依次)(?:换成|替换为|替换成)[ \t]*"
+    rf"{CLI_FIELD}(?:和|与|、){CLI_FIELD}(?=[，,。！？；;| \t]|$)"
+)
+# Count a specific unit after excluding sentinel values. Leave incomplete
+# counts and unrelated editorial markers visible.
+SENTINEL_COUNT_RE = re.compile(
+    r"(?:(?<=排除)|(?<=剔除)|(?<=过滤掉))占位"
+    r"(?=值后[，,]?[ \t]*(?:还有|有|共有?|还?剩(?:下)?)[ \t]*"
+    r"(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)[ \t]*(?:个|条|行|种)(?:不同的|独立的)?"
+    r"(?:[\u4e00-\u9fff]{0,5}编号|记录|标签|样本|用户|玩家|数据行|键)(?=[，,。！？；;| \t]|$))"
+)
+
+
+def _mask_cli_pair(line: str, masked_line: str) -> str:
+    def replace_pair(match: re.Match[str]) -> str:
+        context = CLI_CONTEXT_RE.search(line, max(0, match.start() - 256), match.start())
+        if context and len(CLI_ARGUMENT_RE.findall(context["command"])) == 2:
+            return match.group().replace("占位", "  ", 1)
+        return match.group()
+
+    return CLI_PAIR_RE.sub(replace_pair, masked_line)
+
+
 def mask_field_terms(line: str, masked_line: str) -> str:
     """Mask technical terms while preserving offsets for inline-code checks."""
     if "占位" not in masked_line:
@@ -58,8 +90,12 @@ def mask_field_terms(line: str, masked_line: str) -> str:
     masked_line = MEDIA_TOKEN_RE.sub("  ", masked_line)
     if "占位样本" in masked_line or "占位输入" in masked_line:
         masked_line = PADDING_SAMPLE_RE.sub("  ", masked_line)
+    if "占位值" in masked_line:
+        masked_line = SENTINEL_COUNT_RE.sub("  ", masked_line)
     if "占位符" not in masked_line:
         return masked_line
+    if "`" in line:
+        masked_line = _mask_cli_pair(line, masked_line)
 
     def mask_sentence(match: re.Match[str]) -> str:
         sentence = match.group()

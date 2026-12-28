@@ -4,6 +4,8 @@ All notable changes to this repository are documented here.
 
 ## Unreleased
 
+- Recognize paired command arguments and counts after excluding sentinel values in both study-note checks. Keep adjacent draft warnings and custom patterns active.
+
 - Add an optional `--check-source-files` check for web lessons that share sources. Compare each page’s declared URLs with its Markdown citations and confirmed manifest rows. Include a worked career exercise and replay guidance for game examples.
 
 - Preserve indented lines inside display math in both formula checks. Extend optional math review to flag a delimiter command joined to the next variable, with its line number.
