@@ -9,6 +9,7 @@ import re
 import sys
 
 from check_naturalness import mask_frontmatter
+from check_obsidian_links import _mask_comment_spans
 from notes_utils import markdown_files, read_text, rel, split_block_math, text_without_code
 
 # Read the entire run so the last two slashes of a row break followed by
@@ -43,7 +44,7 @@ def has_double_escape(formula: str) -> bool:
 
 
 def block_formulas(text: str) -> list[str]:
-    parts = split_block_math(text_without_code(text))
+    parts = split_block_math(text_without_code(text, preserve_display_math=True))
     return parts[1::2] if len(parts) > 1 else []
 
 
@@ -53,6 +54,32 @@ ASSIGNMENT = re.compile(r"^[A-Za-z][A-Za-z0-9_{}^'()*+-]*\s*=(?!=)")
 TEX_MATH = re.compile(
     r"(?<!\\)\\(?:(?:[dt]?frac|sqrt|binom)\s*\{|(?:sum|prod|int|q?quad)(?![a-zA-Z]))"
 )
+
+
+# TeX consumes all consecutive ASCII letters after a command. A custom
+# macro can share this prefix, so this is an opt-in review, not a hard error.
+JOINED_DELIMITER = re.compile(r"\\[lr](?:[vV]ert|floor|ceil|angle|brace|brack)[A-Za-z]+")
+INLINE_MATH = re.compile(r"\\.|\$((?:\\.|[^\\$])*)\$")
+
+
+def review_joined_delimiters(text: str, name: str, reviews: list[str]) -> None:
+    r"""Find commands like \rvertN in visible, dollar-delimited math only."""
+    if not JOINED_DELIMITER.search(text):
+        return
+    first_line = 1
+    for index, part in enumerate(split_block_math(_mask_comment_spans(mask_frontmatter(text)))):
+        for number, line in enumerate(part.split("\n"), first_line):
+            if not JOINED_DELIMITER.search(line):
+                continue
+            if index % 2:
+                expressions = [line]
+            else:
+                expressions = [m[1] for m in INLINE_MATH.finditer(line) if m[1] is not None]
+            for expression in expressions:
+                for token in re.finditer(r"\\[A-Za-z]+|\\.", expression):
+                    if JOINED_DELIMITER.fullmatch(token[0]):
+                        reviews.append(f"{name}:{number}: check for a missing space in {token[0]}")
+        first_line += part.count("\n")
 
 
 def check_unmarked_math(
@@ -93,7 +120,7 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--json", action="store_true", help="emit machine-readable JSON")
     parser.add_argument(
-        "--review-math", action="store_true", help="include possible unmarked equations for manual review"
+        "--review-math", action="store_true", help="review possible unmarked equations and joined delimiter commands"
     )
     args = parser.parse_args()
     reviews = [] if args.review_math else None
@@ -103,7 +130,10 @@ def main() -> int:
     files_with_formulas = 0
     for path in markdown_files():
         text = read_text(path)
-        parts = split_block_math(text_without_code(text))
+        visible = text_without_code(text, preserve_display_math=True)
+        parts = split_block_math(visible)
+        if reviews is not None:
+            review_joined_delimiters(visible, rel(path), reviews)
         formulas = parts[1::2]
         check_unmarked_math(parts, rel(path), issues, reviews)
         if formulas:

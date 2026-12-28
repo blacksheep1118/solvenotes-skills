@@ -1270,11 +1270,25 @@ def remove_indented_code(text: str) -> str:
     return "\n".join("" if line.startswith(("    ", "\t")) else line for line in text.splitlines())
 
 
-def text_without_code(text: str) -> str:
+def text_without_code(text: str, *, preserve_display_math: bool = False) -> str:
     # Remove indentation before replacing inline spans with spaces. Otherwise
     # a code span at column zero can make ordinary prose later on the same line
     # look like a four-space indented block.
-    return remove_inline_code(remove_indented_code(remove_fenced_code(text)))
+    unfenced = remove_fenced_code(text)
+    visible = remove_inline_code(remove_indented_code(unfenced))
+    if not preserve_display_math or "$$" not in visible:
+        return visible
+
+    # Only a visible delimiter can start a display. Inside it, four spaces
+    # or a tab may align a continuation or indent the closing delimiter.
+    lines = visible.split("\n")
+    in_display = False
+    for index, (raw, line) in enumerate(zip(unfenced.split("\n"), lines)):
+        if in_display and raw.startswith(("    ", "\t")):
+            lines[index] = line = raw
+        if "$$" in line and (len(split_block_math(line)) - 1) % 2:
+            in_display = not in_display
+    return "\n".join(lines)
 
 
 def split_block_math(text: str) -> list[str]:

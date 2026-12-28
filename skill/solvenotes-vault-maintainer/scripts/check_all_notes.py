@@ -161,7 +161,7 @@ def main() -> int:
 
     for path in files:
         text = read_text(path)
-        prose_text = text_without_code(text)
+        prose_text = text_without_code(text, preserve_display_math=True)
         note_type = infer_note_type(path)
         issues.extend(f"{rel(path)}:{issue}" for issue in content_policy_issues(rel(path), text))
         if not text.strip():

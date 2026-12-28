@@ -62,6 +62,8 @@ def test_code_is_still_excluded_from_formula_blocks():
         (r"x=\\frac{a}{b}", ["double-escaped"]),
         (r"x=\\\theta", ["double-escaped"]),
         ("x=\\", ["dangling"]),
+        ("x\n    " + r"\\frac{1}{2}", ["double-escaped"]),
+        ("x\n    $", ["standalone"]),
         ("x=1\n$\n\n$\ny=2", ["standalone $"]),
         ("x=1\n  $ \t\ny=2", ["standalone $"]),
         ("x=1\n\\$\ny=2", []),
@@ -89,6 +91,7 @@ def test_math_row_escapes(formula, expected, tmp_path, monkeypatch, capsys):
     "body, unbalanced",
     [
         (STACK_TABLE, False),
+        ("$$\nx\n    $$\n\n    $$\n", False),
         ("~~~latex\n$$\n$\n$$\n~~~\n", False),
         (STACK_TABLE + "\n$$x$$\n", False),
         (STACK_TABLE + "\n$$x\n", True),
@@ -164,3 +167,47 @@ def test_currency_and_display_boundaries_preserve_unrelated_candidates():
     parts = split_block_math("$5 per month\n\ny=\\frac{1}{2}\n$$u=v$$\nx=\\sqrt{2}")
     check_formulas.check_unmarked_math(parts, "lesson.md", [], reviews)
     assert [line.split(":")[1] for line in reviews] == ["3", "5"]
+
+
+def test_display_continuations_keep_indentation_but_ignore_code():
+    sample = (
+        "    $$not a display$$\n"
+        + "`$$`\n"
+        + r"\$$" + "\n"
+        + "$$\n" + r"\left(a+" + "\n    " + r"b\right)" + "\n\t$$\n"
+        + "\n    $$code$$\n"
+        + "~~~tex\n$$ignored$$\n~~~\n"
+        + "$$x+y$$\n"
+    )
+    assert check_formulas.block_formulas(sample) == [
+        "\n" + r"\left(a+" + "\n    " + r"b\right)" + "\n\t", "x+y"
+    ]
+
+
+def test_review_joined_math_commands_with_line_numbers(tmp_path, monkeypatch, capsys):
+    note = tmp_path / "example.md"
+    lines = [
+        "---", r'title: "$\rvertN$"', "---", r"$\lvert A\rvertN_i$",
+        r"$\lvert A\rvert\, N_i$ and $\lVert z\rVert x$",
+        "$$", r"\sqrt{x+", r"    \lceilM\rceil}", "$$",
+        r"`$\lvertY$`", "~~~tex", r"$\rvertN$", "~~~",
+        r"    $\rvertN$", r"\\rvertN", r"$\\rvertN$",
+        r"<!-- $\rvertN$ -->", r"%% $\rvertN$ %%", r"\$5 and \rvertN",
+        r"$a$ plus $\rVertZ$ and $\rvert{N}$",
+        r"$$\lvert m\rvertP$$ and $\lfloor t\rfloor$",
+    ]
+    note.write_text("\n".join(lines), encoding="utf-8")
+    monkeypatch.setattr(check_formulas, "markdown_files", lambda: [note])
+    monkeypatch.setattr(check_formulas, "rel", lambda path: path.name)
+    monkeypatch.setattr(sys, "argv", [check_formulas.__file__, "--json"])
+    assert check_formulas.main() == 0
+    assert "math_reviews" not in json.loads(capsys.readouterr().out)
+    monkeypatch.setattr(sys, "argv", [check_formulas.__file__, "--json", "--review-math"])
+    assert check_formulas.main() == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["formula_issues"] == 0
+    assert result["math_review_count"] == 4
+    assert [line.split(":")[1] for line in result["math_reviews"]] == ["4", "8", "20", "21"]
+    assert all(token in line for token, line in zip(
+        (r"\rvertN", r"\lceilM", r"\rVertZ", r"\rvertP"), result["math_reviews"]
+    ))
