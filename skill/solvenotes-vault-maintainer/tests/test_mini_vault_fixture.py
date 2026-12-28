@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import subprocess
@@ -151,3 +152,72 @@ def test_mini_vault_subprocess_overrides_host_private_manifest_root(tmp_path: Pa
     assert result.returncode == 0, result.stdout + result.stderr
     assert '"course_manifests": 1' in result.stdout
     assert str(private_registry) not in result.stdout + result.stderr
+
+
+@pytest.mark.parametrize("script", ["check_links.py", "check_all_notes.py"])
+@pytest.mark.parametrize(
+    ("body", "checked", "bad", "ambiguous", "self_links"),
+    [
+        (
+            "[[Topic#Old title|visible]] [[Topic#Current#Gone]] [[Topic#^old-block]]\n"
+            "[[Topic#Current#Details\\|alias]] [[Topic#^result]] [[Topic#Current|old#label]]",
+            6, ["Old title", "#Gone", "^old-block"], 0, 0,
+        ),
+        (
+            "[[#Missing]] [[#Local]] [[#^here]] [[#^gone]] [[##Search]] [[^^query]]\n"
+            "<!-- [[Topic#Comment]] --> %% [[Topic#Hidden]] %%\n"
+            "\\[[Topic#Escaped]] ![[Picture.png]] `[[Topic#Inline]]`",
+            4, ["#Missing", "^gone"], 0, 0,
+        ),
+        (
+            "[[Topic#Distant]] [[/Other/Topic#Distant]] [[Shared#Unique]] [[Source#Local]]",
+            4, ["Topic#Distant"], 1, 1,
+        ),
+        (
+            "[[Topic#Current title#Details]] [[Topic#Current#Details]] [[Topic#^code]]\n"
+            "[[Topic#章节\\|一节]] [[Topic#假标题]] [[#Local|Topic#Gone]]",
+            6, ["title#Details", "#^code", "假标题"], 0, 0,
+        ),
+        (
+            "[[Topic.md#Current]] [[#Local]] [[#^here\\|local block]]\n"
+            "~~~text\n[[Topic#Stale]]\n~~~\n\n    [[Topic#Missing]]\n"
+            "[[Topic#^result\\|示例]] [[Topic#章节|Alpha#Old]]",
+            5, [], 0, 0,
+        ),
+        (
+            "[[Topic#Current#Details]] [[Topic#Current%20title]] [[#Local]] [[#^here]]\n"
+            "| Item |\n|---|\n| [[Topic#Current title\\|See here]] |",
+            5, [], 0, 0,
+        ),
+    ],
+)
+def test_wiki_fragments_in_vault_gates(
+    tmp_path: Path, script: str, body: str, checked: int, bad: list[str], ambiguous: int, self_links: int,
+) -> None:
+    root = tmp_path / "vault"
+    for name, content in {
+        "AGENT.md": "# Rules",
+        "Section/Source.md": "# Local\nText ^here\n\n" + body,
+        "Section/Topic.md": (
+            "# Current\n## Details\nText ^result\n# Current title\n# 章节\n"
+            "~~~text\n# 假标题\ntext ^code\n~~~"
+        ),
+        "Other/Topic.md": "# Distant",
+        "First/Shared.md": "# Unique",
+        "Second/Shared.md": "# Other",
+    }.items():
+        path = root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content + "\n", encoding="utf-8")
+
+    result = run_script(script, "--json", root=root)
+    report = json.loads(result.stdout)
+    assert report["checked_links"] == checked
+    assert report["broken_links"] == len(bad)
+    assert report["ambiguous_links"] == ambiguous
+    assert report["self_links"] == self_links
+    errors = report["broken"] if script == "check_links.py" else report["issues"]
+    for fragment in bad:
+        assert any("Source.md" in item and fragment in item for item in errors)
+    if script == "check_links.py":
+        assert result.returncode == int(bool(bad or ambiguous or self_links))

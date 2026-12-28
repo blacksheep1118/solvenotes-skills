@@ -12,12 +12,14 @@ import secrets
 import stat
 import sys
 from pathlib import Path
-from typing import BinaryIO, Callable, NoReturn
+from typing import BinaryIO, Callable, Iterator, NoReturn
 
 try:
-    from .check_obsidian_links import split_wiki_target
+    from . import check_obsidian_links as obsidian
 except ImportError:
-    from check_obsidian_links import split_wiki_target
+    import check_obsidian_links as obsidian
+
+split_wiki_target = obsidian.split_wiki_target
 
 # Source-manifest normalization uses an explicit date rather than wall-clock
 # time so that `--check` remains deterministic in CI.
@@ -1290,19 +1292,48 @@ def split_block_math(text: str) -> list[str]:
     return parts
 
 
-def wikilinks(text: str) -> list[tuple[str, str]]:
-    matches: list[tuple[str, str]] = []
-    # A code-like ``[[...]]`` is not an Obsidian link.  Mask all three
-    # CommonMark code forms before parsing so the notes-side checker agrees
-    # with the stricter skill-side scanner.
-    for match in re.finditer(r"(?<!!)\[\[([^\]]+)\]\]", text_without_code(text)):
-        raw = match.group(1).strip()
-        if not raw:
+def _note_references(text: str) -> Iterator[tuple[str, str, str | None]]:
+    """Keep the display text for diagnostics and the fragment for validation."""
+    visible = obsidian._mask_comment_spans(text_without_code(text))
+    for match in obsidian.WIKI_LINK_CHECK_RE.finditer(visible):
+        start = match.start()
+        if (start and visible[start - 1] == "!") or obsidian._is_escaped(visible, start):
             continue
+        destination = match.group(1).strip()
+        if not destination or obsidian._is_wiki_search_target(destination):
+            continue
+        raw = match.group()[2:-2].strip()
         target = split_wiki_target(raw)
-        if target:
-            matches.append((raw, target))
-    return matches
+        _, fragment = obsidian._clean_target_parts(destination)
+        if target or fragment:
+            yield raw, target, fragment
+
+
+def wikilinks(text: str) -> list[tuple[str, str]]:
+    """Return note-level links for callers that only need the target path."""
+    return [(raw, target) for raw, target, _ in _note_references(text) if target]
+
+
+class WikiLinkChecker:
+    """Resolve a note first, then check the anchor in that particular note."""
+
+    def __init__(self, index: dict[str, list[Path]]) -> None:
+        self.index = index
+        self.headings: dict[Path, set[str]] = {}
+        self.hierarchies: dict[Path, list[tuple[frozenset[str], ...]]] = {}
+        self.blocks: dict[Path, set[str]] = {}
+
+    def scan(self, source: Path, text: str) -> Iterator[tuple[str, str, list[Path]]]:
+        for raw, target, fragment in _note_references(text):
+            matches = wikilink_matches(target, source, self.index) if target else [source]
+            # An anchor must never disambiguate a basename or bypass sibling precedence.
+            if fragment is not None and len(matches) == 1:
+                note = matches[0]
+                if not is_regular_file_without_symlinks(note, ROOT) or not obsidian._has_anchor(
+                    note, fragment, self.headings, self.hierarchies, self.blocks
+                ):
+                    matches = []
+            yield raw, target, matches
 
 
 def build_note_index(vault_root: Path | None = None) -> dict[str, list[Path]]:

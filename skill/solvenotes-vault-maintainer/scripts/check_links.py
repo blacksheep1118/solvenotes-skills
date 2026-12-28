@@ -8,7 +8,7 @@ import json
 import sys
 
 from check_obsidian_links import check_markdown_links
-from notes_utils import ROOT, build_note_index, markdown_files, read_text, rel, wikilink_matches, wikilinks
+from notes_utils import ROOT, WikiLinkChecker, build_note_index, markdown_files, read_text, rel
 
 
 def main() -> int:
@@ -17,7 +17,7 @@ def main() -> int:
     args = parser.parse_args()
 
     files = markdown_files()
-    index = build_note_index()
+    checker = WikiLinkChecker(build_note_index())
     checked = 0
     broken: list[str] = []
     self_links: list[str] = []
@@ -25,15 +25,14 @@ def main() -> int:
 
     for path in files:
         text = read_text(path)
-        for raw, target in wikilinks(text):
+        for raw, target, matches in checker.scan(path, text):
             checked += 1
-            matches = wikilink_matches(target, path, index)
             if not matches:
                 broken.append(f"{rel(path)} -> [[{raw}]]")
             elif len(matches) > 1:
                 choices = ", ".join(rel(item) for item in matches)
                 ambiguous.append(f"{rel(path)} -> [[{raw}]] -> {choices}")
-            elif matches[0] == path:
+            elif target and matches[0] == path:
                 self_links.append(f"{rel(path)} -> [[{raw}]]")
 
     markdown_broken, markdown_self_links, markdown_checked = check_markdown_links(

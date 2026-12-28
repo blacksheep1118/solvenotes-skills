@@ -4,6 +4,8 @@ All notable changes to this repository are documented here.
 
 ## Unreleased
 
+- Check wiki links to headings and block IDs in both vault checks. Resolve the note first so a heading in a different note cannot hide a broken link or an ambiguous name.
+
 - Flag slide numbers for embedded and linked OLE objects in both PPTX extraction backends and the pipeline manifest. Include captions and a worked check for conflicting table cells in the review workflow.
 
 - Record direct document and spreadsheet links without parsing attachments as HTML. Preserve unlabelled downloads in learning resources. Add worked checks for effective dates, comparable figures and superseded course material.

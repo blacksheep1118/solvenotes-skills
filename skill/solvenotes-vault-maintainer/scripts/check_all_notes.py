@@ -14,6 +14,7 @@ from pathlib import Path
 from check_naturalness import PLACEHOLDER_RE, is_task_placeholder, mask_frontmatter
 from notes_utils import (
     ROOT,
+    WikiLinkChecker,
     build_note_index,
     infer_note_type,
     markdown_files,
@@ -22,8 +23,6 @@ from notes_utils import (
     split_block_math,
     strip_frontmatter,
     text_without_code,
-    wikilink_matches,
-    wikilinks,
 )
 
 FIXED_PSEUDO_QUESTION_RE = re.compile(
@@ -153,7 +152,7 @@ def main() -> int:
     args = parser.parse_args()
 
     files = markdown_files()
-    index = build_note_index()
+    checker = WikiLinkChecker(build_note_index())
     issues: list[str] = []
     checked_links = 0
     broken_links = 0
@@ -185,9 +184,8 @@ def main() -> int:
         for line_no, line in enumerate(text.splitlines(), 1):
             if line.startswith(("|---", "| ---", "| --")) and "解析：" in line:
                 issues.append(f"{rel(path)}:{line_no}: table separator row contains 解析")
-        for raw, target in wikilinks(text):
+        for raw, target, matches in checker.scan(path, text):
             checked_links += 1
-            matches = wikilink_matches(target, path, index)
             if not matches:
                 broken_links += 1
                 issues.append(f"{rel(path)}: broken link [[{raw}]]")
@@ -195,7 +193,7 @@ def main() -> int:
                 ambiguous_links += 1
                 choices = ", ".join(rel(item) for item in matches)
                 issues.append(f"{rel(path)}: ambiguous link [[{raw}]] -> {choices}")
-            elif matches[0] == path:
+            elif target and matches[0] == path:
                 self_links += 1
                 issues.append(f"{rel(path)}: self link [[{raw}]]")
 
